@@ -45,3 +45,14 @@ Las distancias salen de la red peatonal del proveedor. Las condiciones actuales 
 - Android físico con Chrome para verificar gesto de mapa, permisos del sitio y del sistema, GPS en movimiento, instalación y recuperación en modo avión. Revisar cómo Google Maps recibe la ruta y sus paradas en ese dispositivo.
 - TalkBack, ampliación de texto, legibilidad al aire libre y uso con una mano. Medir transferencia y tiempos en una red móvil real.
 - Carga del catálogo definitivo desde su servidor real, cruces y accesos del recorrido y actualización a partir de una versión publicada anterior.
+
+## Iteración 1.3
+
+| Escenario | Comprobación |
+| --- | --- |
+| Mapa | Volver desde otra pestaña sin perder marcadores, consultar un punto y usar sus acciones, volver desde una ficha, cerrar la vista previa y recordar la respuesta sobre las calles. |
+| Comparar y volver | Filas de comercios, fila entera tocable, posición conservada, destino desde la fila y retorno al mapa. |
+| Miradas y juegos | Sacar carta, combinar, guardar ambas, paginar el catálogo, retomar partida desde Inicio y conservar pistas y respuesta al recargar. |
+| Actualización | Ofrecer, posponer y aplicar; avisar a otra pestaña; migrar desde v1.0.0 y v1.2.0 conservando datos y funcionando sin conexión. |
+
+Resultados en el [informe de pruebas](../TEST_REPORT.md).

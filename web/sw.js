@@ -1,5 +1,5 @@
 // Bump when any public file changes to keep the release coherent offline.
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const PREFIX = `ofdm-shell:${self.registration.scope}:`;
 const CACHE = PREFIX + VERSION;
 const CORE = [
@@ -7,7 +7,7 @@ const CORE = [
   'manifest.webmanifest', 'icons/app-192.png', 'icons/app-512.png',
   'js/app.js', 'js/shell.js', 'js/context.js', 'js/explore-view.js', 'js/view.js',
   'js/recommendations.js', 'js/identity.js', 'js/location-tracking.js', 'js/games-view.js', 'js/map-view.js',
-  'js/geometry.js', 'js/storage.js', 'js/routing.js',
+  'js/geometry.js', 'js/storage.js', 'js/routing.js', 'js/places.js',
   'data/experiencias.json', 'data/walking.json',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
@@ -26,20 +26,39 @@ const absolute = path => new URL(path, self.registration.scope).href;
 const media = new Set(MEDIA.map(absolute));
 const files = new Set([...CORE.map(absolute), ...media]);
 
+// Las versiones hasta 1.2.0 no sabían pedir la actualización y quedaban ancladas hasta cerrar
+// todas las pestañas. Sólo en ese salto la versión nueva se activa sola y recarga una vez.
+const LEGACY = ['v0.1.0', 'v1.0.0', 'v1.1.0-beta.1', 'v1.1.0', 'v1.2.0'].map(version => PREFIX + version);
+const fromLegacy = async () => (await caches.keys()).some(key => LEGACY.includes(key));
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     const reload = url => new Request(url, {cache:'reload'});
     await cache.addAll(CORE.map(absolute).map(reload));
     await Promise.allSettled([...media].map(url=>cache.add(reload(url))));
+    if (await fromLegacy()) await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    const migrating = await fromLegacy();
     const keys = await caches.keys();
     await Promise.all(keys.filter(key => key !== CACHE && key.startsWith(PREFIX)).map(key => caches.delete(key)));
     await self.clients.claim();
+    if (!migrating) return;
+    for (const client of await self.clients.matchAll({type:'window'})) {
+      const url = new URL(client.url);
+      if (!url.href.startsWith(self.registration.scope)) continue;
+      url.searchParams.set('version', VERSION);
+      // Sin esperar: la navegación se atiende recién cuando termina la activación.
+      client.navigate(url.href).catch(() => {});
+    }
   })());
 });
 

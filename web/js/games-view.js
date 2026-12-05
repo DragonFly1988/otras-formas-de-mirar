@@ -1,13 +1,16 @@
 const types = {
-  deduction: { title: 'Deducción', art: 'play' },
-  observation: { title: 'Observación', art: 'lens' },
-  creation: { title: 'Creatividad', art: 'time' },
-  knowledge: { title: 'Conocimiento', art: 'book' },
+  deduction: { title: 'Deducción', art: 'play', invite: 'Pistas de a una y respuesta oculta hasta que quieran verla.' },
+  observation: { title: 'Observación', art: 'lens', invite: 'Se juega mirando alrededor, sin respuesta única.' },
+  creation: { title: 'Creatividad', art: 'time', invite: 'Inventen a partir de lo que tienen delante.' },
+  conversation: { title: 'Conversación', art: 'street', invite: 'Una excusa para hablar mientras caminan o descansan.' },
+  knowledge: { title: 'Conocimiento', art: 'book', invite: 'Respondan primero y después comparen con la respuesta documentada.' },
 };
 
+const talkGames = new Set(['game.word-association', 'game.crossed-interpretations']);
+
 const preparedMechanics = new Set(['lateral_logic', 'cultural_quiz', 'timeline_ordering', 'true_fiction_deduction']);
-const creativeGames = new Set(['game.two-views', 'game.crossed-interpretations', 'game.imaginary-museum',
-  'game.impossible-city', 'game.invisible-connection', 'game.gentle-anachronism', 'game.word-association']);
+const creativeGames = new Set(['game.two-views', 'game.imaginary-museum',
+  'game.impossible-city', 'game.invisible-connection', 'game.gentle-anachronism']);
 
 const openRounds = {
   'game.two-views': ['Busquen una forma extraña en un objeto corriente.', 'Elijan una escena que pueda cambiar de género con un solo detalle.'],
@@ -100,6 +103,7 @@ function syntheticRounds(game) {
 }
 
 function gameGroup(game, authored) {
+  if (talkGames.has(game.id)) return 'conversation';
   if (authored.some(({mechanic}) => ['estimation','cultural_quiz','timeline_ordering'].includes(mechanic))) return 'knowledge';
   if (authored.some(({mechanic}) => ['lateral_logic','true_fiction_deduction'].includes(mechanic))
     || ['game.five-clues','game.form-infiltrator'].includes(game.id)) return 'deduction';
@@ -119,14 +123,14 @@ function initialTimeline(round) {
   return options?.length >= 3 ? options.map((value) => value.trim()).reverse() : [];
 }
 
-function choiceCard(story, ui) {
+function choiceCard(story, ui, keep) {
   const label = make('label', null, 'game-choice');
   const input = make('input');
   input.type = 'radio';
   input.name = 'candidate-story';
   input.value = story.id;
   input.checked = ui.story === story.id;
-  input.addEventListener('change', () => { ui.story = story.id; });
+  input.addEventListener('change', () => { ui.story = story.id; keep(); });
   label.append(input, make('span', story.text || story.title));
   if (ui.answer) {
     const kind = make('span', story.is_fiction ? 'Ficción' : 'Relato documentado', 'chip game-story-kind');
@@ -136,14 +140,14 @@ function choiceCard(story, ui) {
   return label;
 }
 
-function renderStory(round, stories, sources, ui) {
+function renderStory(round, stories, sources, ui, keep) {
   const choices = (round.story_options ?? [])
     .map((entry) => stories.get(entry.story_id)).filter(Boolean)
     .sort((a, b) => roundScore(a.id + round.id) - roundScore(b.id + round.id));
   if (choices.length < 2) return make('p', 'Faltan tarjetas para jugar esta ronda.');
   const field = make('fieldset', null, 'game-story');
   field.append(make('legend', '¿Qué relato eligen?'), make('p', 'Las tarjetas de esta ronda mezclan hechos y ficción.', 'game-note'));
-  choices.forEach((story) => field.append(choiceCard(story, ui)));
+  choices.forEach((story) => field.append(choiceCard(story, ui, keep)));
   if (ui.answer) {
     const answer = stories.get(round.answer);
     if (answer) {
@@ -194,7 +198,6 @@ export function createGamesView({ data, state, save, record, notify }) {
   }
   const stories = new Map((data.stories ?? []).map((story) => [story.id, story]));
   const sources = new Map((data.sources ?? []).map((source) => [source.id, source]));
-  const updates = new Map();
   const gameModes = new Map();
   let report = null;
   let filter = null;
@@ -292,7 +295,7 @@ export function createGamesView({ data, state, save, record, notify }) {
     const kindKey = gameGroup(game, sourceRounds);
     const kind = types[kindKey];
     const freeCard = directRound?.mechanic === 'integrated_photo_prompt'
-      || !active && (kindKey === 'observation' || kindKey === 'creation' || !sourceRounds.length);
+      || !active && (['observation', 'creation', 'conversation'].includes(kindKey) || !sourceRounds.length);
     const heading = make('h1', directRound ? directRound.title : game.title);
     heading.tabIndex = -1;
     const header = make('header', null, 'game-heading');
@@ -301,6 +304,8 @@ export function createGamesView({ data, state, save, record, notify }) {
     container.append(header);
 
     function redraw(focus) {
+      // Pistas, respuestas y orden elegido viajan con la partida: una recarga no las pierde.
+      if (stored()[game.id]) save();
       render(container, selectedId);
       if (focus) container.querySelector('[data-game-focus="' + focus + '"]')?.focus();
     }
@@ -308,7 +313,6 @@ export function createGamesView({ data, state, save, record, notify }) {
     function start() {
       report = null;
       stored()[game.id] = { index, entry: directRound ? selectedId : null, mode: gameModes.get(game.id) ?? 'turnos', turn: 'A' };
-      updates.delete(game.id);
       save();
       record('iniciar-juego', game.id);
       redraw('round');
@@ -355,19 +359,26 @@ export function createGamesView({ data, state, save, record, notify }) {
     }
 
     if (!active) {
-      if (!directRound && game.summary) container.append(make('p', game.summary, 'game-lede'));
-      if (directRound) container.append(make('p', directRound.prompt, 'game-prompt'));
-      if (duration(game)) container.append(make('p', duration(game), 'game-note'));
+      const invitation = make('section', null, 'game-invite');
+      invitation.dataset.gameKind = kindKey;
+      const art = make('div', null, 'editorial-art');
+      art.dataset.art = kind.art;
+      art.setAttribute('aria-hidden', 'true');
+      invitation.append(art);
+      if (!directRound && game.summary) invitation.append(make('p', game.summary, 'game-lede'));
+      if (directRound) invitation.append(make('p', directRound.prompt, 'game-prompt'));
+      invitation.append(make('p', [kind.invite, duration(game)].filter(Boolean).join(' · '), 'game-note'));
+      const finished = make('p', report?.id === selectedId ? report.label : '', 'game-message');
+      if (finished.textContent) invitation.append(finished);
+      const actions = make('div', null, 'game-actions game-launch');
+      actions.append(button('Empezar', start, 'start', true));
+      actions.append(modeControl(gameModes.get(game.id) ?? 'turnos', (mode) => gameModes.set(game.id, mode), game.title));
+      invitation.append(actions);
+      container.append(invitation);
       if (!directRound) {
         if (game.fiction_label && game.id !== 'game.documented-or-fiction') container.append(make('p', game.fiction_label, 'game-note'));
         if (game.rules?.length) container.append(gameRules(game));
       }
-      const finished = make('p', report?.id === selectedId ? report.label : '', 'game-message');
-      if (finished.textContent) container.append(finished);
-      const actions = make('div', null, 'game-actions');
-      actions.append(modeControl(gameModes.get(game.id) ?? 'turnos', (mode) => gameModes.set(game.id, mode), game.title));
-      actions.append(button('Empezar', start, 'start', true));
-      container.append(actions);
       return;
     }
 
@@ -381,16 +392,15 @@ export function createGamesView({ data, state, save, record, notify }) {
     if (roundLabel.textContent) card.append(roundLabel);
     card.append(roundHeading, make('p', attendance, 'game-turn'));
 
-    let ui = updates.get(game.id);
-    if (ui?.id !== current.id) {
-      ui = { id: current.id, hints: 0, answer: false, step: 0, timeline: initialTimeline(current), story: null };
-      updates.set(game.id, ui);
+    if (saved.ui?.id !== current.id) {
+      saved.ui = { id: current.id, hints: 0, answer: false, step: 0, timeline: initialTimeline(current), story: null };
     }
+    const ui = saved.ui;
 
     card.append(make('p', ui.timeline.length ? 'Ordenen los hitos del más antiguo al más reciente.' : current.prompt, 'game-prompt'));
 
     if (current.is_fiction) card.append(make('p', current.fiction_label || 'Ficción', 'chip game-story-kind'));
-    if (current.mechanic === 'true_fiction_deduction') card.append(renderStory(current, stories, sources, ui));
+    if (current.mechanic === 'true_fiction_deduction') card.append(renderStory(current, stories, sources, ui, save));
     if (ui.timeline.length) card.append(renderTimeline(ui, redraw));
 
     if (current.steps?.length) {
@@ -456,7 +466,6 @@ export function createGamesView({ data, state, save, record, notify }) {
 
     function end(completed) {
       delete stored()[game.id];
-      updates.delete(game.id);
       save();
       record('finalizar-juego', game.id);
       if (completed) record('completar', directRound?.id ?? game.id);

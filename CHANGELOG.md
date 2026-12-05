@@ -1,5 +1,25 @@
 # Cambios
 
+## 1.3.0 · 5 de diciembre de 2026
+
+- Mapa rediseñado para explorar: ocupa la pantalla, con buscador de destino, categorías, controles superpuestos (seguir, ver todo el recorrido, calles reales), marcadores por tipo y agrupación de puntos cercanos.
+- Vista previa de cada punto sin salir del mapa, con distancia en línea recta, desvío a pie cuando está calculado, disponibilidad, tiempo para mirar e imagen si existe. Acciones: Ir, Agregar parada, Descubrir, Guardar y Cerrar.
+- Recorridos en tarjetas comparables, descubrimientos cerca del trazado y punto de partida manual tocando el mapa.
+- Calles de OpenStreetMap solo con permiso, respuesta recordada y mapa esquemático sin conexión.
+- Comercios en filas para comparar, sin textos de relleno, con «Cómo llegar» y «Guardar».
+- Miradas ofrece al entrar una carta y una combinación nueva. Las combinaciones se guardan en el cuaderno y el catálogo queda aparte, de a doce.
+- Cada juego abre con «Empezar» y el modo debajo. Se agrega el filtro Conversación. Pistas, respuesta y paso se conservan al recargar.
+- Inicio más corto, con «Seguir» para la partida en curso, «Ir» en las propuestas y tarjetas que se abren al tocar cualquier parte.
+- Volver desde una ficha conserva lista, filtros, posición y recorrido elegido.
+- Actualización a la vista: aviso con «Actualizar ahora» o «Más tarde», acceso al pie y aviso en las otras pestañas. Quien tenga una versión hasta 1.2.0 recibe esta una vez de forma automática.
+
+## 1.2.0 · 5 de diciembre de 2026
+
+- Dirección de arte de cuaderno impreso con seis motivos propios en portada, Miradas, Juegos y Botánico.
+- Punto de partida visible en Inicio y cambio de ubicación a un toque.
+- Consigna al azar en Miradas y juegos de observación que abren con una carta.
+- Ajustes de composición en mapa, listados y fichas.
+
 ## 1.1.0 · 5 de diciembre de 2026
 
 - Seguimiento optativo durante el paseo, con pausa al ocultar la página y actualización frente a cambios significativos.

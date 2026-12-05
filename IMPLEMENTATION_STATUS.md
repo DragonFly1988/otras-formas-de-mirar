@@ -23,3 +23,10 @@ La primera entrega de la iteración incorpora la Fase 1C y sus reglas de horario
 | Consolidación | Suite original conservada con nuevos casos de integración, GPS, rutas, caché y cuaderno. |
 
 La versión 1.1.0 tiene su estado público en [GitHub Pages](https://dragonfly1988.github.io/otras-formas-de-mirar/) y en el [historial de despliegues](https://github.com/DragonFly1988/otras-formas-de-mirar/deployments/github-pages).
+
+## Iteraciones 1.2 y 1.3
+
+| Versión | Resultado |
+| --- | --- |
+| 1.2.0 | Dirección de arte y ajustes móviles. Se conserva en la [etiqueta v1.2.0](https://github.com/DragonFly1988/otras-formas-de-mirar/tree/v1.2.0) como alternativa recuperable. |
+| 1.3.0 | Mapa de exploración con vista previa y acciones, comercios comparables, Miradas y entrada a juegos simplificadas, navegación que conserva el contexto y actualización controlada. Detalle en [cambios](CHANGELOG.md) y [pruebas](TEST_REPORT.md). |

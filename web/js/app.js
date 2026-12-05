@@ -183,6 +183,10 @@ function showHome(app) {
     el('a',{class:'chip',href:'#explorar/helado'},icon('helado'),'Helado'),
     el('a',{class:'chip',href:'#explorar/libros'},icon('libros'),'Libros'),
     link('Jardín Botánico','#explorar/botanico','chip'));
+  const [sessionId,session]=Object.entries(state.gamesProgress ?? {}).at(-1) ?? [];
+  const running=session && app.byId.get(sessionId);
+  const resume=running && el('a',{class:'home-resume',href:app.href(session.entry ?? sessionId)},
+    el('span',{},'Partida en curso'),el('strong',{},`Seguir · ${running.title}`));
   const primary=el('div',{class:'home-actions'},
     link('¿A dónde vamos?','#mapa/destino','home-action primary'),switches[0],agendaAction,switches[2]);
   mount(root,
@@ -191,11 +195,11 @@ function showHome(app) {
     el('div',{class:'home-origin'},
       el('div',{},el('span',{},'Punto de partida'),locationName),
       link('Cambiar ubicación','#mapa/ubicacion','inline-action')),
-    primary,shortcuts,recommendationRegion,
+    resume,primary,shortcuts,recommendationRegion,
     el('section',{class:'section'},el('h2',{},'Mirar de a dos'),
       el('div',{class:'cards'},
-        el('article',{class:'card'},paragraph('Miradas','eyebrow'),el('h3',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),paragraph('Tres futuros posibles para el mismo lugar.')),
-        el('article',{class:'card'},paragraph('Juegos','eyebrow'),el('h3',{},link(game?.title || 'Un juego para el paseo',game ? app.href(game.id) : '#juegos','')),paragraph('Una pausa para mirar e inventar juntos.')))),
+        el('article',{class:'card tap-card'},paragraph('Miradas','eyebrow'),el('h3',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),paragraph('Tres futuros posibles para el mismo lugar.')),
+        el('article',{class:'card tap-card'},paragraph('Juegos','eyebrow'),el('h3',{},link(game?.title || 'Un juego para el paseo',game ? app.href(game.id) : '#juegos','')),paragraph('Una pausa para mirar e inventar juntos.')))),
     cityImage && labeledSummary('Pasaje Carlos Gardel · fotografía y créditos',imageAsset(cityImage)));
 
   function draw(background=false) {
@@ -243,6 +247,9 @@ function showHome(app) {
           draw(false);
           recommendationRegion.querySelector('h2')?.focus({preventScroll:true});
         },'chip discard',{'aria-label':`Descartar ${row.item.title}`}));
+      if (['place','event'].includes(row.item.type) && toPoint(row.item.coordinates)) {
+        actions.prepend(press('Ir',()=>app.setDestination(row.item.id),'chip go',{'aria-label':`Ir a ${row.item.title}`}));
+      }
       card.append(actions);
       return card;
     };
@@ -274,6 +281,10 @@ const generators = {
   pregunta:['¿Qué cambiaría en silencio?','¿Quién miraría esto de otro modo?','¿Qué detalle tendría que desaparecer para cambiar la escena?','¿Dónde empieza a parecerte familiar?'],
 };
 
+// Lo último que se miró se mantiene al ir y volver.
+const looks={card:null,combo:'',lens:0,limit:12,open:false};
+const savedLooks=()=>Array.isArray(state.savedLooks) ? state.savedLooks.filter(text=>typeof text==='string') : [];
+
 function showMiradas(app,id) {
   if (id==='cincuenta' || id==='prompt.fifty-years') {
     const prompt=app.byId.get('prompt.fifty-years');
@@ -286,33 +297,84 @@ function showMiradas(app,id) {
     return;
   }
   if (id) { app.ui.details(root,app.byId.get(id),'miradas');return; }
+  const cards=app.data.prompts.filter(item=>item.id!=='prompt.fifty-years');
+  if (looks.card===null) {
+    const first=app.pick('miradas','',3).map(row=>row.item).find(item=>cards.includes(item));
+    looks.card=Math.max(0,cards.indexOf(first));
+  }
+
+  /* Una carta del catálogo */
+  const face=el('div',{class:'look-card-body','aria-live':'polite'});
+  const keep=el('span',{class:'look-keep'});
+  function showCard() {
+    const item=cards[looks.card];
+    face.replaceChildren();
+    mount(face,el('h3',{},item.title),String(item.text ?? item.summary).split('\n').filter(Boolean).map(line=>paragraph(line)),
+      paragraph(item.safety,'look-safety'),link('Ver completa',app.href(item.id),'inline-action'));
+    keep.replaceChildren(app.ui.savedButton(item,'favorites','Guardar carta','Carta guardada ✓'));
+  }
+  const another=press('Otra carta',()=>{
+    looks.card=(looks.card+1+Math.floor(Math.random()*(cards.length-1)))%cards.length;
+    record('mostrar',cards[looks.card].id);
+    showCard();
+  },'button primary');
+  showCard();
+
+  /* Una combinación nueva */
   const result=el('p',{class:'look-prompt','aria-live':'polite'});
-  const draw=()=> {
+  const store=press('',()=>{
+    const saved=savedLooks();
+    state.savedLooks=saved.includes(looks.combo) ? saved.filter(text=>text!==looks.combo) : [...saved,looks.combo];
+    save();
+    showCombo();
+    notify(savedLooks().includes(looks.combo) ? 'Combinación guardada en tu cuaderno.' : 'Combinación quitada de tu cuaderno.');
+  },'chip');
+  function showCombo() {
+    result.textContent=looks.combo;
+    const has=savedLooks().includes(looks.combo);
+    store.textContent=has ? 'Combinación guardada ✓' : 'Guardar combinación';
+    store.setAttribute('aria-pressed',String(has));
+  }
+  function combine() {
     const choose=options=>options[Math.floor(Math.random()*options.length)];
     const next=`Mirá ${choose(generators.enfoque)}. Buscá ${choose(generators.detalle)}. ${choose(generators.pregunta)}`;
-    if (result.textContent===next) return draw();
-    result.textContent=next;
-  };
-  draw();
-  const groups=['Todas','Fotografía','Observación','Percepción','Arte','Perspectiva'];
-  const top=app.pick('miradas','',3).map(row=>row.item);
-  const entries=[...top,...app.data.prompts.filter(item=>!top.includes(item))];
+    if (looks.combo===next) return combine();
+    looks.combo=next;
+    showCombo();
+  }
+  if (looks.combo) showCombo(); else combine();
+
+  /* El catálogo queda en segundo plano y se carga de a tandas */
+  const groups=['Todas','Fotografía','Observación','Percepción','Arte','Perspectiva','Conversación'];
   const grid=el('div',{class:'cards'});
-  const lenses=groups.map((name,index)=>press(name,()=>{
-    const matches=index===0 ? entries : entries.filter(item=>normalize(item.categories?.join(' ')).includes(normalize(name)));
-    lenses.forEach((lens,i)=>lens.setAttribute('aria-pressed',String(index===i)));
-    grid.replaceChildren(...matches.filter(item=>item.id!=='prompt.fifty-years').map(item=>app.ui.card(item,'h3')));
-  },'chip',{'aria-pressed':String(index===0)}));
+  const count=el('p',{class:'muted',role:'status'});
+  const more=press('Ver más consignas',()=>{looks.limit+=12;showCatalog();grid.children[looks.limit-12]?.querySelector('a')?.focus();});
+  const lenses=groups.map((name,index)=>press(name,()=>{looks.lens=index;looks.limit=12;showCatalog();},'chip'));
+  let catalog;
+  function showCatalog() {
+    if (!catalog?.open) return;
+    const name=groups[looks.lens];
+    const matches=looks.lens===0 ? cards : cards.filter(item=>normalize(item.categories?.join(' ')).includes(normalize(name)));
+    lenses.forEach((lens,i)=>lens.setAttribute('aria-pressed',String(looks.lens===i)));
+    grid.replaceChildren(...matches.slice(0,looks.limit).map(item=>app.ui.card(item,'h3')));
+    count.textContent=`${matches.length} consignas`;
+    more.hidden=matches.length<=looks.limit;
+  }
+  catalog=labeledSummary('Explorar el catálogo',el('div',{class:'filters'},lenses),count,grid,more);
+  catalog.open=looks.open;
+  showCatalog();
+  catalog.addEventListener('toggle',()=>{looks.open=catalog.open;showCatalog();});
+
   mount(root,el('h1',{},'Miradas'),
+    el('section',{class:'look-draw'},el('h2',{class:'eyebrow'},'Una carta para ahora'),face,el('div',{class:'actions'},another,keep)),
     el('section',{class:'look-feature'},el('div',{class:'editorial-art','data-art':'lens','aria-hidden':'true'}),
-      el('div',{class:'look-face'},el('h2',{class:'eyebrow'},'Una consigna al azar'),result,
-        press('Otra consigna',draw,'button primary'))),
+      el('div',{class:'look-face'},el('h2',{class:'eyebrow'},'Una combinación nueva'),result,
+        el('div',{class:'actions'},press('Otra consigna',combine,'button primary'),store))),
     el('article',{class:'look-related'},
       el('div',{class:'editorial-art','data-art':'time','aria-hidden':'true'}),
       el('div',{},el('h2',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),
         paragraph('Elegí una escena. Mirala desde tres futuros posibles.'))),
-    el('section',{class:'section'},el('h2',{},'Consignas'),el('div',{class:'filters section'},lenses),grid));
-  lenses[0].click();
+    catalog);
 }
 
 function downloadLog() {
@@ -370,8 +432,18 @@ function showJournal(app) {
     gpsStatus.textContent=status.error || (status.paused?'Seguimiento en pausa.'
       : status.waiting?'Buscando ubicación…':status.enabled?'Seguimiento activo mientras el paseo esté visible.':'Seguimiento desactivado.');
   });
+  const combos=el('section',{class:'card'});
+  function drawCombos() {
+    const list=savedLooks();
+    combos.hidden=!list.length;
+    combos.replaceChildren(el('h2',{},'Combinaciones guardadas'),el('ul',{class:'saved-looks'},list.map(text=>
+      el('li',{},el('span',{},text),press('Quitar',()=>{
+        state.savedLooks=savedLooks().filter(other=>other!==text);save();drawCombos();notify('Combinación quitada.');
+      },'chip')))));
+  }
+  drawCombos();
   mount(root,el('h1',{},'Tu cuaderno'),
-    el('div',{class:'cards'},el('section',{class:'card'},el('h2',{},'Favoritos'),saved),el('section',{class:'card'},el('h2',{},'Para después'),pending)),
+    el('div',{class:'cards'},el('section',{class:'card'},el('h2',{},'Favoritos'),saved),el('section',{class:'card'},el('h2',{},'Para después'),pending),combos),
     labeledSummary('Ambientación y tiempo',el('div',{class:'catalog-filters'},
       el('label',{for:theme.id},'Ambientación',theme),el('label',{for:budget.id},'Tiempo disponible para propuestas',budget)),simForm),
     labeledSummary('Ubicación durante el paseo',paragraph('Usá el GPS mientras esta página esté visible. El registro conserva acciones sobre fichas y juegos.'),gpsStatus,gpsButton),
@@ -389,7 +461,46 @@ async function loadLeaflet() {
   });
 }
 
-async function render(move=false) {
+// Volver devuelve a la pantalla anterior tal como estaba: misma altura, filtros y fichas cargadas.
+history.scrollRestoration='manual';
+const trail=[];
+const offsets=[];
+let position=Number.isInteger(history.state?.paso) ? history.state.paso : 0;
+if (!Number.isInteger(history.state?.paso)) history.replaceState({paso:0},'');
+trail[position]=location.hash;
+
+function arrive() {
+  if (location.hash==='#contenido') return render(true);
+  offsets[position]=window.scrollY;
+  const known=history.state?.paso;
+  let offset=0;
+  if (Number.isInteger(known)) {
+    position=known;
+    offset=offsets[known] ?? 0;
+  } else {
+    position+=1;
+    history.replaceState({paso:position},'');
+    trail.length=position;
+    offsets.length=position;
+  }
+  trail[position]=location.hash;
+  return render(true,offset);
+}
+
+function adaptBack() {
+  const anchor=root.querySelector('a[data-back]');
+  const previous=trail[position-1];
+  if (!anchor || previous===undefined) return;
+  const from=previous.split('/')[0];
+  const label=from==='#mapa' ? 'Volver al mapa' : ['','#inicio'].includes(from) ? 'Volver al inicio' : null;
+  if (label) {
+    anchor.textContent=label;
+    anchor.setAttribute('href',previous || '#inicio');
+  } else if (!previous.startsWith(anchor.getAttribute('href'))) return;
+  anchor.addEventListener('click',event=>{event.preventDefault();history.back();});
+}
+
+async function render(move=false,offset=0) {
   const route=location.hash.slice(1).split('/').map(decode);
   if (route[0]==='contenido') return;
   const ticket=++renderTicket;
@@ -398,6 +509,7 @@ async function render(move=false) {
   const tab = tabs.find(item=>item.dataset.tab===route[0])?.dataset.tab ?? 'inicio';
   if (active==='mapa') {mapView?.destroy();mapView=null;}
   active=tab;
+  document.body.dataset.view=tab;
   refreshCards=null;
   for (const element of tabs) {
     if (element.dataset.tab===tab) element.setAttribute('aria-current','page');
@@ -447,8 +559,11 @@ async function render(move=false) {
       notify('El mapa no se pudo cargar.');
     }
   }
+  trail[position]=location.hash;
+  adaptBack();
+  if (offset) window.scrollTo(0,offset);
 }
-addEventListener('hashchange',()=>render(true));
+addEventListener('hashchange',arrive);
 setInterval(async()=>{
   if (document.hidden || !['inicio','explorar'].includes(active)) return;
   const app=await compiled;

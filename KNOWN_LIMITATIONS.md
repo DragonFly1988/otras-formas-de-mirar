@@ -14,3 +14,11 @@
 - La sesión GPS se detiene al ocultar la página y se pierde al cerrarla. La consulta de posiciones exactas no se guarda en el cuaderno. La copia GPS aproximada sigue siendo optativa.
 - Las referencias visuales de Fase 1C conservan enlace mientras se confirma la reutilización de la obra representada. La ilustración de Miradas no representa un lugar concreto.
 - La versión se verificó en Android emulado. La instalación nativa, el comportamiento de ahorro de energía en un teléfono real y TalkBack quedan pendientes.
+
+## Iteración 1.3
+
+- La verificación se hizo con emulación de Android en Edge 158 sobre Windows. Falta probarla en un teléfono físico, con TalkBack, y con personas usuarias.
+- El primer paso desde una versión hasta 1.2.0 se aplica solo y puede volver a Inicio. La partida y los guardados se conservan.
+- En pantallas bajas no hay botones de zoom en el mapa.
+- Sin conexión o sin permiso para las calles, el mapa es esquemático. Las rutas nuevas necesitan red y respuesta de FOSSGIS.
+- Varios comercios no tienen punto cartográfico u horario publicado. En esos casos la fila ofrece buscar en Google Maps y no completa el dato.

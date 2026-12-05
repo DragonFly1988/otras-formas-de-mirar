@@ -1,4 +1,23 @@
-# Pruebas de v1.0.0
+# Pruebas
+
+## Versión 1.3.0
+
+Ejecución del 5 de diciembre de 2026. Windows 11, Node.js 22.21.0, Playwright 1.65.2 con Microsoft Edge 158 (`OFDM_BROWSER_CHANNEL=msedge`). Los tamaños de Android, los toques, la hora, la ubicación y la falta de red fueron emulados.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm run test:e2e` | 96 aprobadas: 32 escenarios en Android estrecho de 320 × 640, Pixel 7 de 412 × 839 y Chromium de escritorio. |
+| `npm run test:unit` | 43 aprobadas. |
+| `python -X utf8 tests/phase1c_import_test.py` | 3 aprobadas. |
+| `npm run check` | 83 referencias locales y 37 archivos de precaché. Código e interfaz 410.718 B, datos 462.390 B, fotografías 647.918 B. |
+
+Escenarios nuevos: [mapa](tests/map-ui.spec.mjs), [comercios, Miradas y retorno](tests/refine.spec.mjs) y [actualización](tests/update.spec.mjs). Este último publica en un servidor local las etiquetas v1.0.0 y v1.2.0, guarda un favorito y una partida, reemplaza los archivos por la versión nueva y comprueba que los datos sigan, que quede una sola caché y que reabra sin conexión.
+
+Fallos encontrados durante la iteración y corregidos antes de publicar: flujo de recorridos, actualización y reapertura sin conexión que habían quedado rotos en el trabajo 1.3 sin publicar; mapa vacío al volver desde otra pestaña en el rediseño; vista previa que permanecía abierta al elegir un recorrido; búsqueda que se reabría al volver de una ficha; resultados de búsqueda que dejaban controles a medio tapar; acercamiento excesivo al tocar un grupo.
+
+Además se recorrieron siete situaciones (helado, caminata al Botánico, exploración, juego, miradas, sin conexión y actualización desde 1.2.0) con capturas y grabaciones locales. Son recorridos automatizados sobre emulación, revisados por quien desarrolló: no son un estudio con personas usuarias ni miden tiempos de uso. En la caminata a una heladería se hizo una consulta real a FOSSGIS desde la copia local.
+
+## Versión 1.0.0
 
 La verificación repetible se ejecuta con `npm run check` y `npm test`. La prueba de interfaz usa Chromium con emulación Galaxy de 320 px, Pixel 7 y escritorio. Los nombres de los escenarios se documentan en [aceptación](tests/acceptance.spec.mjs), [pruebas de infraestructura](tests/browser.spec.mjs) y [partidas](tests/games.test.mjs).
 

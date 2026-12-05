@@ -6,6 +6,8 @@ export default defineConfig({
   workers: 2,
   reporter: [['list']],
   use: {
+    // Permite correr la suite con un Chromium ya instalado (p. ej. OFDM_BROWSER_CHANNEL=msedge).
+    channel: process.env.OFDM_BROWSER_CHANNEL || undefined,
     baseURL: 'http://127.0.0.1:4173/otras-formas-de-mirar/',
     timezoneId: 'America/Buenos_Aires',
     trace: 'retain-on-failure',

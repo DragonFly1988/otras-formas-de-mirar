@@ -58,7 +58,7 @@ before(async () => {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   url = 'http://127.0.0.1:' + server.address().port;
-  browser = await chromium.launch();
+  browser = await chromium.launch({ channel: process.env.OFDM_BROWSER_CHANNEL || undefined });
 });
 
 after(async () => {
@@ -153,4 +153,17 @@ test('al recargar se conserva la ronda cooperativa', async (t) => {
   await page.getByRole('heading', { name: 'Segundo enigma' }).waitFor();
   await page.getByText('En cooperación', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Cambiar turno' }).count(), 0);
+});
+
+test('al recargar se conservan las pistas y la respuesta ya reveladas', async (t) => {
+  const page = await go(t, 'game.logic-duel');
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByRole('button', { name: 'Revelar pista' }).click();
+  await page.getByRole('button', { name: 'Revelar respuesta' }).click();
+  await page.reload();
+  await page.waitForFunction(() => typeof window.renderGame === 'function');
+  await page.evaluate(() => window.renderGame('game.logic-duel'));
+  await page.getByText('Pista A.', { exact: true }).waitFor();
+  await page.getByText('Una solución.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Pista B.', { exact: true }).count(), 0);
 });

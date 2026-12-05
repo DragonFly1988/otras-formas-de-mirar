@@ -1,5 +1,7 @@
 import { editorialType } from './identity.js';
-import { availability, stabilize } from './recommendations.js';
+import { availability, stabilize, toPoint } from './recommendations.js';
+import { distance } from './geometry.js';
+import { distanceLabel, usefulSummary } from './places.js';
 import { el, mount, link, press, paragraph, normalize, itemText, readText, outside, imageAsset, labeledSummary, formats } from './view.js';
 
 export const categories = [
@@ -20,6 +22,11 @@ export const categories = [
   ['recorridos','Recorridos',item=>item.type==='route'],
 ];
 const tags = item=>normalize(item.categories?.join(' '));
+// En comercios se compara: una fila por local, con lo que cambia entre uno y otro.
+const shopCategories = new Set(['helado','libros','gastronomia','picada']);
+const shortHours = label => label.replace(/ · (disponibilidad por confirmar|confirmá el acceso)$/,'')
+  .replace('Horario declarado a la asociación sectorial','Horario sectorial')
+  .replace(/^Disponibilidad por confirmar$/,'Horario por confirmar');
 const profileFor = {agenda:'agenda',picada:'comprar',helado:'comprar',libros:'comprar',gastronomia:'comprar'};
 const certainty = { CONFIRMED:'Datos confirmados en la fuente', PARTIAL:'Verificación parcial', UNKNOWN:'Datos por verificar',
   CONTRADICTED:'Las fuentes difieren', PROPOSED:'Propuesta editorial', CONFIRMED_AS_OF_REQUEST:'Calculado por el proveedor' };
@@ -70,11 +77,28 @@ export function createExplore({data, items, byId, href, state, save, record, not
       paragraph([horizon,group].filter(Boolean).join(' · '),'eyebrow'),
       el(level,{},link(item.title,href(item.id),'')),
       paragraph(kind==='event'?secondary || eventLine:secondary,'muted card-meta'),
-      paragraph((item.summary ?? item.description ?? item.text ?? '').slice(0,170)),
+      paragraph(usefulSummary({summary:item.summary ?? item.description ?? item.text}).slice(0,170)),
       row ? el('div',{class:'card-note'},paragraph(row.label),paragraph(distanceLine,'muted'),
         paragraph(duration,'muted'),row.corridor && paragraph(item.quick_observation?.prompt),paragraph(extra,'muted'),
         row.travel!=null && paragraph(`${row.travel} min de caminata estimada${row.corridor ? ' por el trazado' : row.selectedRoute ? ' por el recorrido elegido' : row.route ? ' por ruta calculada' : ' (orientativa)'}`,'muted'))
         : item.visit_availability==='UNKNOWN' && paragraph('Apertura por confirmar','muted'));
+  }
+
+  function shopRow(item, range, status) {
+    const spot=toPoint(item.coordinates);
+    const address=readText(item.address);
+    const title=el('h3',{id:'shop-'+item.id},link(item.title,href(item.id),''));
+    const directions=!spot && address && outside('Cómo llegar ↗',
+      `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(address+', Buenos Aires')}`,'chip go');
+    const save=savedButton(item,'favorites','Guardar','Guardado ✓');
+    const go=spot ? press('Cómo llegar',()=>setDestination(item.id),'chip go') : directions;
+    for (const node of [go,save]) node && node.setAttribute('aria-describedby',title.id);
+    return el('li',{class:'shop-row','data-state':status.state},
+      title,
+      paragraph([address,item.neighborhood && !address.includes(item.neighborhood) && item.neighborhood].filter(Boolean).join(' · ') || 'Dirección por confirmar','shop-address'),
+      paragraph([range!=null && `${distanceLabel(range)} en línea recta`,shortHours(status.label)].filter(Boolean).join(' · '),'shop-facts'),
+      paragraph(usefulSummary({summary:item.summary}),'shop-note'),
+      el('div',{class:'actions'},go,save));
   }
 
   function savedButton(item, field, addText, removeText) {
@@ -115,18 +139,22 @@ export function createExplore({data, items, byId, href, state, save, record, not
       ...(role==='object' ? ['prompt.sculpture-gaze','prompt.viewpoint-change','place.jardin-botanico'] : [])]);
     const status = availability({...item,type:role},getContext());
     const summary = [item.summary,item.description,item.history,item.text,item.note,item.catalog_note].filter(Boolean);
+    const back=link(parent==='miradas'?'Volver a Miradas':role==='object'?'Volver al Botánico':'Volver a Explorar',
+      parent==='miradas'?'#miradas':role==='object'?'#explorar/botanico':'#explorar','chip');
+    back.dataset.back='';
     mount(root,
-      link(parent==='miradas'?'Volver a Miradas':role==='object'?'Volver al Botánico':'Volver a Explorar',
-        parent==='miradas'?'#miradas':role==='object'?'#explorar/botanico':'#explorar','chip'),
+      back,
       el('div',{class:'detail-lead','data-editorial':editorialType(item)},paragraph(formats[role],'eyebrow'),el('h1',{},item.title),
-        paragraph([item.venue,item.address,item.neighborhood].filter(Boolean).join(' · '),'muted')),
+        paragraph([item.venue,item.address,!String(item.address ?? '').includes(item.neighborhood) && item.neighborhood].filter(Boolean).join(' · '),'muted')),
       item.is_fiction && paragraph(item.fiction_label || 'Ficción para jugar','notice'),
+      // La decisión (ir, guardar) queda arriba: no hace falta leer toda la ficha para elegir.
+      ['place','event'].includes(role) && paragraph(status.label,'notice'),
+      actions(item.address ? {...item,type:role} : item),
       el('div',{class:role==='prompt'?'panel consigna':'detail-body'},[...new Set(summary)].map(s=>String(s).split('\n').filter(Boolean).map(line=>paragraph(line)))),
       role==='route' && paragraph(`${(item.distance_m/1000).toLocaleString('es-AR',{maximumFractionDigits:2})} km · ${Math.round(item.duration_seconds/60)} min de caminata estimada`),
       role==='route' && link('Comparar en el mapa','#mapa'),
       photo.length>0 && el('div',{class:'photos'},photo.map(asset=>imageAsset(asset))),
       item.date && paragraph(`${item.date}${item.start_time ? ` · ${item.start_times?.join(' y ') ?? item.start_time}`:''}${item.end_time ? ` a ${item.end_time}`:''}`,'notice'),
-      ['place','event'].includes(role) && paragraph(status.label,'notice'),
       paragraph(item.hours_note),
       readText(item.price) && paragraph(`Precio · ${readText(item.price)}`),
       paragraph(readText(item.reservation)),
@@ -136,7 +164,6 @@ export function createExplore({data, items, byId, href, state, save, record, not
       paragraph(item.location_note),paragraph(item.fiction_label),paragraph(item.material && `Material · ${item.material}`),
       role==='object' && paragraph('Ubicación individual dentro del jardín sin verificar.','muted'),
       role==='place' && item.coordinates == null && !normalize(item.title).includes('botanico') && paragraph('Disponible por dirección o barrio. Punto en el mapa sin verificar.','muted'),
-      item.address && actions({...item,type:role}) || actions(item),
       related && el('section',{class:'section'},el('h2',{},'Seguir mirando'),related),
       (source || item.status || item.coordinate_provenance || item.missing_information?.length) &&
         labeledSummary('Fuentes y datos por verificar',source,paragraph(certainty[item.status]),
@@ -148,7 +175,9 @@ export function createExplore({data, items, byId, href, state, save, record, not
   function botanical(root, key, anchor) {
     const perspective = guideMap.get(key);
     if (perspective) {
-      mount(root,link('Volver al Botánico','#explorar/botanico','chip'),el('h1',{class:'section'},perspective.title),
+      const back=link('Volver al Botánico','#explorar/botanico','chip');
+      back.dataset.back='';
+      mount(root,back,el('h1',{class:'section'},perspective.title),
         paragraph(perspective.summary), (perspective.asset_ids ?? []).map(id=>imageAsset(assetMap.get(id))).filter(Boolean),
         ...(perspective.sections ?? []).map((section,index)=>el('section',{class:'panel section',
           id:key==='botanical.construido' && index===1?'garden-plans':null},
@@ -208,7 +237,8 @@ export function createExplore({data, items, byId, href, state, save, record, not
     input.value = saved.query;
     const barrio = el('select',{id:'catalog-barrio'},el('option',{value:''},'Todos los barrios'),neighborhoods.map(name=>el('option',{value:name},name)));
     barrio.value = saved.neighborhood;
-    const results = el('div',{class:'cards'});
+    const shops = shopCategories.has(categoryId);
+    const results = el('div',{class:shops?'shop-list':'cards'});
     const ag = el('p',{class:'muted',role:'status'});
     const more = press('Ver más fichas',()=>{saved.limit+=18;update(true);});
     const advanced = labeledSummary('Filtros y todos los catálogos',
@@ -231,6 +261,10 @@ export function createExplore({data, items, byId, href, state, save, record, not
     let recommendations=null;
     let signature=null;
     function refresh(background=false) {
+      if (shops) {
+        if (background && !results.contains(document.activeElement)) update();
+        return;
+      }
       if (categoryId && !recType || background && featured.contains(document.activeElement)) return;
       const rows=pick(recType ?? 'explorar',topic,categoryId ? 3 : 2);
       recommendations=background ? stabilize(recommendations,rows) : {rows};
@@ -242,7 +276,7 @@ export function createExplore({data, items, byId, href, state, save, record, not
     }
     function update(move=false) {
       const terms=tokenize(saved.query);
-      featured.hidden=terms.length>0 || Boolean(saved.neighborhood) || !recommendations?.rows.length;
+      featured.hidden=shops || terms.length>0 || Boolean(saved.neighborhood) || !recommendations?.rows.length;
       const source = terms.length ? items : pool;
       const matches=source.filter(item=>(!saved.neighborhood || item.neighborhood===saved.neighborhood)
         && terms.every(term=>queryIndex.get(item.id)?.words.some(word=>word.startsWith(term))));
@@ -251,11 +285,24 @@ export function createExplore({data, items, byId, href, state, save, record, not
           + terms.filter(term=>queryIndex.get(item.id).title.some(word=>word.startsWith(term))).length*2;
         matches.sort((a,b)=>weight(b)-weight(a));
       }
-      results.replaceChildren(...matches.slice(0,saved.limit).map(item=>card(item,'h3')));
+      if (shops) {
+        const context=getContext();
+        const rows=matches.map(item=>{
+          const spot=toPoint(item.coordinates);
+          return {item,range:spot && context.location ? distance(context.location,spot) : null,
+            status:item.type==='place' ? availability(item,context) : null};
+        });
+        // Sin búsqueda: primero lo cercano; lo que está fuera de horario queda al final.
+        if (!terms.length) rows.sort((a,b)=>Number(a.status?.state==='unavailable')-Number(b.status?.state==='unavailable')
+          || (a.range ?? Infinity)-(b.range ?? Infinity) || a.item.title.localeCompare(b.item.title,'es'));
+        const list=el('ul',{},rows.slice(0,saved.limit).map(({item,range,status})=>
+          status ? shopRow(item,range,status) : el('li',{},card(item,'h3'))));
+        results.replaceChildren(list);
+      } else results.replaceChildren(...matches.slice(0,saved.limit).map(item=>card(item,'h3')));
       const scope = terms.length && category ? ' · búsqueda en todo el paseo' : '';
       ag.textContent = matches.length ? `${matches.length} ${matches.length===1?'ficha':'fichas'}${scope}` : 'No encontré fichas. Probá otro nombre o barrio.';
       more.hidden=matches.length<=saved.limit;
-      if (move) results.children[Math.max(0,saved.limit-18)]?.querySelector('a')?.focus();
+      if (move) (shops ? results.firstElementChild : results)?.children[Math.max(0,saved.limit-18)]?.querySelector('a')?.focus();
 
     }
     input.addEventListener('input',()=>{saved.query=input.value;saved.limit=18;update();});
@@ -263,8 +310,10 @@ export function createExplore({data, items, byId, href, state, save, record, not
     mount(root,el('h1',{},heading),!categoryId && atlas,
       el('div',{class:'catalog-search'},el('label',{},'Buscar en el paseo',input),
         categoryId && link('Jardín Botánico','#explorar/botanico','inline-action'),advanced),
-      (!categoryId || recType) && featured,
-      el('section',{class:'section'},el('h2',{},categoryId==='agenda'?'Programación del 5 de diciembre':'Fichas'),ag,results,more));
+      (!categoryId || recType) && !shops && featured,
+      el('section',{class:'section'},el('h2',{},categoryId==='agenda'?'Programación del 5 de diciembre':shops?'Para comparar':'Fichas'),
+        shops && paragraph(`Por distancia en línea recta desde ${getContext().location?.label || byId.get(getContext().location?.id)?.title || 'la partida'}. Horarios publicados, a confirmar con cada local.`,'muted shop-legend'),
+        ag,results,more));
     refresh();
     update();
     return refresh;
