@@ -1,5 +1,15 @@
 # Limitaciones
 
+## Iteración 1.4
+
+- Las cartas y reformulaciones son redacción editorial revisada por quien desarrolló. No se probaron con personas jugando.
+- La memoria de la baraja es de este navegador y vence a las doce horas.
+- Las etiquetas de ganas, situación y minutos son estimaciones editoriales.
+- Las 25 preguntas y cronologías del Botánico conservan el texto de la investigación.
+- Si el servidor entrega una copia anterior, la 1.4.0 no la ofrece, pero el navegador puede activarla cuando se cierren todas las pestañas. La siguiente visita con la copia correcta la repone.
+- El margen del presupuesto de código es chico: queda alrededor de 11 KiB.
+- Para más adelante: sacar y adjuntar fotos, jugar en dos teléfonos, microobservaciones a lo largo de un recorrido, más relatos documentados.
+
 - La agenda corresponde al sábado 5 de diciembre de 2026. El material conserva la fecha, las fuentes y el estado de cupo. Los horarios comerciales son parciales y las aperturas se deben confirmar.
 - Los lugares sin punto cartográfico se pueden buscar y abrir por dirección cuando existe. El banco del túnel vegetal y las ubicaciones individuales internas de esculturas siguen sin geolocalización verificada.
 - Se conservaron tres recorridos calculados desde Plaza Primero de Mayo. El mapa sin conexión dibuja puntos y recorridos esquemáticos. Las calles en línea usan teselas de OpenStreetMap a pedido. Para otros pares, la consulta a FOSSGIS es opcional y sujeta al servicio. Los perfiles temáticos sin alternativa calculada ofrecen la directa y las paradas respaldadas, cuando existan.

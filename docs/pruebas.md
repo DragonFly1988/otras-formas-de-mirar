@@ -56,3 +56,7 @@ Las distancias salen de la red peatonal del proveedor. Las condiciones actuales 
 | Actualización | Ofrecer, posponer y aplicar; avisar a otra pestaña; migrar desde v1.0.0 y v1.2.0 conservando datos y funcionando sin conexión. |
 
 Resultados en el [informe de pruebas](../TEST_REPORT.md).
+
+## Iteración 1.4
+
+Resultados y defectos en el [informe de pruebas](../TEST_REPORT.md). Las pruebas de actualización publican en un servidor local las etiquetas v1.0.0, v1.2.0 y v1.3.0. Las capturas de los estados nuevos se revisaron a 412 y 320 px, sin desbordes horizontales, errores de página ni controles de menos de 44 px a 320 px.

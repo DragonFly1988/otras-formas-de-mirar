@@ -17,7 +17,7 @@
   margin-top: 1rem;
 }
 
-.games-filters [aria-pressed="true"], .games-primary {
+.games-filters [aria-pressed="true"], .games-primary, .game-actions .games-primary, .deck-actions .games-primary {
   background: var(--accent, #214f50);
   color: var(--on-accent, #fff);
 }

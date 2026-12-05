@@ -19,13 +19,18 @@ const scenarios = {
     { id: 'gc-timeline', game_id: 'game.botanical-chronology', mechanic: 'timeline_ordering', title: 'Hitos', prompt: 'Ordenen: casona (1881); proyecto (1892); inauguración (1898).', answer: '1881, 1892 y 1898.' },
     { id: 'gc-101', game_id: 'game.two-views', mechanic: 'integrated_photo_prompt', title: 'Dentro de cincuenta años', prompt: 'Dentro de cincuenta años:\n\nAlgo que seguirá existiendo.\nAlgo que probablemente habrá desaparecido.\nAlgo cuya existencia dependa de cómo se lo mire.' },
   ],
+  cards: [
+    { id: 'carta.foto-uno', game_id: 'game.secret-frame', mechanic: 'open_card', title: 'Primera foto', prompt: 'Piensen una foto chica.' },
+    { id: 'carta.foto-dos', game_id: 'game.secret-frame', mechanic: 'open_card', title: 'Segunda foto', prompt: 'Piensen una foto grande.', twist: 'Cambien de lugar.' },
+    { id: 'carta.foto-tres', game_id: 'game.secret-frame', mechanic: 'open_card', title: 'Tercera foto', prompt: 'Piensen una foto torcida.' },
+  ],
   stories: [
     {id: 'story-true', text: 'La casona antecede al jardín.', is_fiction: false, source_ids: ['museum']},
     {id: 'story-madeup', text: 'Thays diseñó una máquina del tiempo.', is_fiction: true},
   ],
   sources: [{id: 'museum', title: 'Museo', url: 'https://example.org/museo'}],
 };
-const scriptURL = new URL('../web/js/games-view.js', import.meta.url);
+const scripts = new URL('../web/js/', import.meta.url);
 const html = `<!doctype html><html lang="es-AR"><meta name="viewport" content="width=device-width, initial-scale=1"><main id="game"></main>
 <script type="module">
 let view;
@@ -47,9 +52,9 @@ let url;
 
 before(async () => {
   server = createServer(async (req, res) => {
-    if (req.url === '/games-view.js') {
+    if (/^\/[\w-]+\.js$/.test(req.url)) {
       try {
-        const script = await readFile(scriptURL);
+        const script = await readFile(new URL('.' + req.url, scripts));
         res.writeHead(200, {'Content-Type': 'text/javascript'}).end(script);
       } catch {
         res.writeHead(404).end();
@@ -166,4 +171,41 @@ test('al recargar se conservan las pistas y la respuesta ya reveladas', async (t
   await page.getByText('Pista A.', { exact: true }).waitFor();
   await page.getByText('Una solución.', { exact: true }).waitFor();
   assert.equal(await page.getByText('Pista B.', { exact: true }).count(), 0);
+});
+test('empezar por turnos conserva la carta elegida y la anota al terminar', async (t) => {
+  const page = await go(t, 'game.secret-frame');
+  await page.getByRole('button', { name: 'Otra carta' }).click();
+  await page.getByRole('button', { name: 'Otra carta' }).click();
+  const chosen = await page.locator('article h2').innerText();
+  await page.getByText('Jugar con turnos o en cooperación', {exact:true}).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByRole('heading', { name: chosen }).waitFor();
+  await page.getByRole('button', { name: 'Terminar partida' }).click();
+  const done = await page.evaluate(() => window.events.filter(event => event.type === 'completar').map(event => event.id));
+  assert.equal(done[0], 'game.secret-frame');
+  assert.match(done[1], /^carta\.foto-/);
+});
+
+test('la baraja no repite hasta dar la vuelta, permite volver y anota la carta hecha', async (t) => {
+  const page = await go(t, 'game.secret-frame');
+  const title = () => page.locator('article h2').innerText();
+  const seen = [await title()];
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Otra carta' }).click();
+    seen.push(await title());
+  }
+  assert.equal(new Set(seen).size, 3);
+  await page.getByRole('button', { name: 'Anterior' }).click();
+  assert.equal(await title(), seen[1]);
+  await page.getByRole('button', { name: 'La hicimos' }).click();
+  await page.getByText('Anotada en tu cuaderno.', { exact: true }).waitFor();
+  const done = await page.evaluate(() => window.events.filter(event => event.type === 'completar').map(event => event.id));
+  assert.equal(done.length, 1);
+  assert.match(done[0], /^carta\.foto-/);
+});
+
+test('la carta elegida desde su enlace es la que se muestra', async (t) => {
+  const page = await go(t, 'carta.foto-dos');
+  await page.getByRole('heading', { name: 'Segunda foto', level: 1 }).waitFor();
+  await page.getByText('Cambien de lugar.', { exact: false }).waitFor();
 });

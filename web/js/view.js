@@ -47,7 +47,7 @@ export function labeledSummary(name, ...content) {
 }
 
 export const formats = {
-  place:'Lugar', object:'Pieza del Botánico', event:'Agenda', prompt:'Consigna', game:'Juego', game_content:'Ronda', story:'Historia',
+  place:'Lugar', object:'Pieza del Botánico', event:'Agenda', prompt:'Consigna', game:'Juego', game_content:'Ronda', story:'Historia', card:'Carta',
 };
 
 const iconPaths={

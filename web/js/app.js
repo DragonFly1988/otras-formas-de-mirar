@@ -6,6 +6,7 @@ import { chooseIdentity, keepIdentity, editorialType } from './identity.js';
 import { recommend, stabilize, toPoint, timeLabel } from './recommendations.js';
 import { createExplore } from './explore-view.js';
 import { el, mount, link, press, paragraph, imageAsset, normalize, labeledSummary, icon } from './view.js';
+import { moods, applyEditorial, createDeck, cardBody } from './mazo.js';
 
 const root = document.querySelector('#view');
 const tabs = [...document.querySelectorAll('[data-tab]')];
@@ -25,6 +26,7 @@ const getState = () => { try { return JSON.parse(store.getItem(stateKey)) ?? {};
 const state = {favorites:[],pending:[],...getState()};
 for (const key of ['favorites','pending']) if (!Array.isArray(state[key])) state[key]=[];
 const log = createEventLog(store,namespace);
+const deck = createDeck(state,save,record);
 const now = () => state.simulated ? new Date(`${today}T${state.simulated}:00-03:00`) : new Date();
 const dismissalsKey=namespace+':dismissed';
 function loadDismissals() {
@@ -84,14 +86,17 @@ async function json(file) {
 
 const content = json('data/experiencias.json').then(data=>({data})).catch(()=>null);
 const walks = json('data/walking.json').catch(()=>null);
-const compiled = Promise.all([content, walks]).then(([content, walking])=>{
+// Sin el archivo editorial el paseo sigue funcionando con los textos documentados.
+const editorial = json('data/cartas.json').catch(()=>null);
+const compiled = Promise.all([content, walks, editorial]).then(([content, walking, edits])=>{
   if (!content) return null;
   const {data}=content;
   const collections = ['places','events','objects','games','game_content','prompts','stories','relations','assets','sources','botanical'];
   if (!collections.every(key=>Array.isArray(data[key]))) return null;
+  applyEditorial(data,edits);
   const routes = (walking?.routes ?? []).map(item=>({...item,type:'route'}));
   const items = [...data.places,...data.events,...data.objects,...data.prompts,...data.games,...data.game_content,...data.stories,...routes];
-  const byId = new Map(items.map(item=>[item.id,item]));
+  const byId = new Map([...items,...data.cards].map(item=>[item.id,item]));
   for (const item of data.places) for (const alias of item.alias_ids ?? item.aliases ?? []) {
     if (typeof alias==='string') byId.set(alias,item);
   }
@@ -122,6 +127,7 @@ const compiled = Promise.all([content, walks]).then(([content, walking])=>{
     const item=byId.get(id);
     const key=encodeURIComponent(item?.id ?? id);
     if (item?.type==='game' || item?.type==='game_content') return '#juegos/'+key;
+    if (item?.type==='card') return '#juegos/mazo/'+key;
     if (item?.type==='prompt') return '#miradas/'+key;
     return '#explorar/ficha/'+key;
   }
@@ -136,7 +142,9 @@ const compiled = Promise.all([content, walks]).then(([content, walking])=>{
     record('cambiar-destino',id);
     browse('mapa');
   }
-  const ui=createExplore({data,items,byId,href,state,save,record,notify,getContext:context,setDestination,pick});
+  // Mirar dónde queda no cambia el destino elegido.
+  const showOnMap=id=>{state.mapFocus=id;browse('mapa');};
+  const ui=createExplore({data,items,byId,href,state,save,record,notify,getContext:context,setDestination,showOnMap,pick});
   return {data,walking,items,byId,href,open,garden,context,pick,ui,setDestination};
 });
 
@@ -163,7 +171,6 @@ function showHome(app) {
   const cityImage=app.data.assets.find(asset=>asset.id.includes('pasaje-carlos-gardel'));
   const moment=el('p',{class:'home-moment'});
   const locationName=el('strong',{},'');
-  const game=app.pick('juegos','',1)[0]?.item;
   const localTime=el('p',{class:'eyebrow date-line'},timeDescription(app.context()));
   const illustration=el('div',{class:'editorial-art','aria-hidden':'true'});
   const agendaAction=link('¿Qué hacemos hoy?','#explorar/agenda','home-action');
@@ -195,11 +202,14 @@ function showHome(app) {
     el('div',{class:'home-origin'},
       el('div',{},el('span',{},'Punto de partida'),locationName),
       link('Cambiar ubicación','#mapa/ubicacion','inline-action')),
-    resume,primary,shortcuts,recommendationRegion,
+    resume,primary,shortcuts,
+    app.data.cards.length>0 && el('section',{class:'mood-access'},el('h2',{},'¿Qué tienen ganas de hacer?'),
+      el('nav',{class:'mood-nav','aria-label':'Una carta según las ganas'},
+        [...moods,['azar','Que decida el azar']].map(([id,label])=>el('a',{class:'chip',href:'#juegos/mazo/'+id,'data-mood':id},label)))),
+    recommendationRegion,
     el('section',{class:'section'},el('h2',{},'Mirar de a dos'),
       el('div',{class:'cards'},
-        el('article',{class:'card tap-card'},paragraph('Miradas','eyebrow'),el('h3',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),paragraph('Tres futuros posibles para el mismo lugar.')),
-        el('article',{class:'card tap-card'},paragraph('Juegos','eyebrow'),el('h3',{},link(game?.title || 'Un juego para el paseo',game ? app.href(game.id) : '#juegos','')),paragraph('Una pausa para mirar e inventar juntos.')))),
+        el('article',{class:'card tap-card'},paragraph('Miradas','eyebrow'),el('h3',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),paragraph('Tres futuros posibles para el mismo lugar.')))),
     cityImage && labeledSummary('Pasaje Carlos Gardel · fotografía y créditos',imageAsset(cityImage)));
 
   function draw(background=false) {
@@ -282,7 +292,7 @@ const generators = {
 };
 
 // Lo último que se miró se mantiene al ir y volver.
-const looks={card:null,combo:'',lens:0,limit:12,open:false};
+const looks={combo:'',lens:0,limit:12,open:false};
 const savedLooks=()=>Array.isArray(state.savedLooks) ? state.savedLooks.filter(text=>typeof text==='string') : [];
 
 function showMiradas(app,id) {
@@ -293,31 +303,28 @@ function showMiradas(app,id) {
         paragraph('Algo cuya existencia dependa de cómo se lo mire.')),
       el('div',{class:'actions section'},link('Jugar de a dos','#juegos/gc-101','button primary'),
         app.ui.savedButton(prompt,'favorites','Guardar favorito','Quitar favorito'),
-        press('Marcar como hecha',()=>{record('completar',prompt.id);notify('Consigna completada.');})));
+        press('La hicimos',()=>{record('completar',prompt.id);deck.done(prompt.id);notify('Anotada en tu cuaderno.');},'chip')));
     return;
   }
   if (id) { app.ui.details(root,app.byId.get(id),'miradas');return; }
   const cards=app.data.prompts.filter(item=>item.id!=='prompt.fifty-years');
-  if (looks.card===null) {
+  if (!deck.has('miradas')) {
     const first=app.pick('miradas','',3).map(row=>row.item).find(item=>cards.includes(item));
-    looks.card=Math.max(0,cards.indexOf(first));
+    if (first) deck.show('miradas',first.id);
   }
 
   /* Una carta del catálogo */
   const face=el('div',{class:'look-card-body','aria-live':'polite'});
   const keep=el('span',{class:'look-keep'});
+  const earlier=press('Anterior',()=>{deck.previous('miradas',cards);showCard();if (earlier.hidden) another.focus();},'button');
   function showCard() {
-    const item=cards[looks.card];
+    const item=deck.current('miradas',cards);
     face.replaceChildren();
-    mount(face,el('h3',{},item.title),String(item.text ?? item.summary).split('\n').filter(Boolean).map(line=>paragraph(line)),
-      paragraph(item.safety,'look-safety'),link('Ver completa',app.href(item.id),'inline-action'));
+    mount(face,el('h3',{},item.title),cardBody(item),link('Ver completa',app.href(item.id),'inline-action'));
     keep.replaceChildren(app.ui.savedButton(item,'favorites','Guardar carta','Carta guardada ✓'));
+    earlier.hidden=!deck.hasPrevious('miradas',cards);
   }
-  const another=press('Otra carta',()=>{
-    looks.card=(looks.card+1+Math.floor(Math.random()*(cards.length-1)))%cards.length;
-    record('mostrar',cards[looks.card].id);
-    showCard();
-  },'button primary');
+  const another=press('Otra carta',()=>{deck.next('miradas',cards);showCard();},'button primary');
   showCard();
 
   /* Una combinación nueva */
@@ -366,7 +373,7 @@ function showMiradas(app,id) {
   catalog.addEventListener('toggle',()=>{looks.open=catalog.open;showCatalog();});
 
   mount(root,el('h1',{},'Miradas'),
-    el('section',{class:'look-draw'},el('h2',{class:'eyebrow'},'Una carta para ahora'),face,el('div',{class:'actions'},another,keep)),
+    el('section',{class:'look-draw'},el('h2',{class:'eyebrow'},'Una carta para ahora'),face,el('div',{class:'actions'},another,earlier,keep)),
     el('section',{class:'look-feature'},el('div',{class:'editorial-art','data-art':'lens','aria-hidden':'true'}),
       el('div',{class:'look-face'},el('h2',{class:'eyebrow'},'Una combinación nueva'),result,
         el('div',{class:'actions'},press('Otra consigna',combine,'button primary'),store))),
@@ -442,8 +449,11 @@ function showJournal(app) {
       },'chip')))));
   }
   drawCombos();
+  const played=log.read().filter(event=>event.type==='completar').map(event=>event.itemId).reverse()
+    .filter((id,i,all)=>all.indexOf(id)===i && app.byId.has(id)).slice(0,8);
   mount(root,el('h1',{},'Tu cuaderno'),
-    el('div',{class:'cards'},el('section',{class:'card'},el('h2',{},'Favoritos'),saved),el('section',{class:'card'},el('h2',{},'Para después'),pending),combos),
+    el('div',{class:'cards'},el('section',{class:'card'},el('h2',{},'Favoritos'),saved),el('section',{class:'card'},el('h2',{},'Para después'),pending),
+      played.length>0 && el('section',{class:'card'},el('h2',{},'Lo que ya hicieron'),app.ui.smallList(played)),combos),
     labeledSummary('Ambientación y tiempo',el('div',{class:'catalog-filters'},
       el('label',{for:theme.id},'Ambientación',theme),el('label',{for:budget.id},'Tiempo disponible para propuestas',budget)),simForm),
     labeledSummary('Ubicación durante el paseo',paragraph('Usá el GPS mientras esta página esté visible. El registro conserva acciones sobre fichas y juegos.'),gpsStatus,gpsButton),
@@ -541,10 +551,15 @@ async function render(move=false,offset=0) {
   } else if (tab==='miradas') {
     if (id) record('consultar',id==='cincuenta'?'prompt.fifty-years':id);
     showMiradas(app,id);
+  } else if (tab==='juegos' && id==='mazo') {
+    const {renderDeck}=await import('./mazo-view.js');
+    if (ticket!==renderTicket) return;
+    renderDeck(root,key ?? 'azar',{...app,state,save,record,notify,deck,navigate:browse});
   } else if (tab==='juegos') {
     const {createGamesView}=await import('./games-view.js');
     if (ticket!==renderTicket) return;
-    if (!games) games=createGamesView({...app,state,save,record,notify,navigate:browse});
+    if (!games) games=createGamesView({...app,state,save,record,notify,deck,navigate:browse});
+    if (app.byId.get(id)?.type==='game_content') record('consultar',id);
     games.render(root,id);
   } else if (tab==='mapa') {
     mount(root,el('h1',{},'Mapa'),paragraph('Preparando el mapa…'));

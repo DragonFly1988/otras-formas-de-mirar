@@ -40,3 +40,7 @@ Las seis referencias visuales de 1C se revisaron. Las fotografías de Sagunto, V
 | Casa Calise | Roberto Fiadone, CC BY-SA 4.0. Se recuperó la licencia de la fotografía. | Fuente externa. Pendiente la condición de reproducción de la obra. |
 | Plegaria de la India Tehuelche | La página declara una licencia fotográfica y no identifica a quien tomó la foto. | Pendientes la atribución y los derechos de la escultura. |
 | Mapas temáticos de la Ciudad | Geoportal oficial. El paquete no incluye una imagen o archivo listo para reutilizar. | Fuente externa. |
+
+## Capa editorial 1.4
+
+`web/data/cartas.json` reescribe textos jugables sin modificar `experiencias.json`. En nueve enigmas se cambió el problema (gc-067, 068, 069, 073, 074, 075, 076, 077 y 078) porque el original era ambiguo, no tenía solución, respondía mal o no planteaba un desafío; conservan el identificador. Las cartas nuevas son propuestas inventadas y no afirman hechos sobre lugares.

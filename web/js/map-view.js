@@ -388,7 +388,9 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     const tripActions = element('div', '', 'actions map-trip-actions');
     tripActions.append(maps, online);
     const onlineHint = element('p', '', 'muted ofdm-map-hint');
-    sheet.append(trip, routeEmpty, routeList, extraStop, routeStatus, tripActions, onlineHint);
+    const glance = element('a', 'Una mirada para el camino', 'inline-action map-glance');
+    glance.href = '#juegos/mazo/caminando';
+    sheet.append(trip, routeEmpty, routeList, extraStop, routeStatus, tripActions, onlineHint, glance);
 
     /* ---------- Cerca del recorrido ---------- */
     const nearby = element('section', '', 'section map-nearby');
@@ -1378,7 +1380,10 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     if (restoring) activeMap?.setView(restoring.center, restoring.zoom, { animate: false });
     update({ keepView: Boolean(restoring) });
     applyStreets();
-    drawPreview();
+    const focus = state.mapFocus;
+    delete state.mapFocus;
+    if (focus) selectPlace(focus, { pan: true, focus: true });
+    else drawPreview();
     // El atajo se usa una sola vez: al volver de una ficha no se reabre la búsqueda.
     if (shortcut) history.replaceState(history.state, '', '#mapa');
     if (shortcut === 'ubicacion') focusSection(originHeading);

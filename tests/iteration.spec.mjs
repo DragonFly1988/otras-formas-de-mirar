@@ -91,6 +91,6 @@ test('las propuestas abiertas y el cambio de ubicación están a un toque', asyn
   await page.goto('./#juegos/gc-101');
   await expect(page.getByText('Algo que seguirá existiendo.',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Cambiar turno'})).toHaveCount(0);
-  await page.getByRole('button',{name:'Registrar como hecha'}).click();
-  await expect(page.getByRole('status').filter({hasText:'Propuesta registrada'})).toBeVisible();
+  await page.getByRole('button',{name:'La hicimos'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Anotada en tu cuaderno'})).toBeVisible();
 });

@@ -30,3 +30,12 @@ La versión 1.1.0 tiene su estado público en [GitHub Pages](https://dragonfly19
 | --- | --- |
 | 1.2.0 | Dirección de arte y ajustes móviles. Se conserva en la [etiqueta v1.2.0](https://github.com/DragonFly1988/otras-formas-de-mirar/tree/v1.2.0) como alternativa recuperable. |
 | 1.3.0 | Mapa de exploración con vista previa y acciones, comercios comparables, Miradas y entrada a juegos simplificadas, navegación que conserva el contexto y actualización controlada. Detalle en [cambios](CHANGELOG.md) y [pruebas](TEST_REPORT.md). |
+
+## Iteración 1.4
+
+| Entrega 1.4 | Resultado |
+| --- | --- |
+| Contenidos | 62 cartas autosuficientes y reformulación de consignas, tarjetas y juegos en una capa aparte. |
+| Azar y memoria | Baraja sin repeticiones, carta anterior, registro por carta y carta conservada al empezar. |
+| Acceso | Entradas por ganas, propuestas en fichas, enlace desde el mapa y «Lo que ya hicieron». |
+| Actualización | El aviso compara versiones. La 1.3.0 queda recuperable con la etiqueta `v1.3.0`. |

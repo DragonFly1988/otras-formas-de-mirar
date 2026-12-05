@@ -31,7 +31,7 @@ async function keepSomething(page, url) {
   await page.goto(url + '#explorar/ficha/place.casa-calise');
   await page.getByRole('button', { name: 'Guardar favorito', exact: true }).click();
   await page.goto(url + '#juegos');
-  await page.locator('main a[href^="#juegos/"]').first().click();
+  await page.locator('main a.game-card').first().click();
   await page.getByRole('button', { name: 'Empezar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Terminar partida' })).toBeVisible();
 }
@@ -133,3 +133,65 @@ for (const tag of ['v1.0.0', 'v1.2.0']) {
     }
   });
 }
+
+test('quien tiene la v1.3.0 actualiza desde el aviso y conserva guardados y partida', async ({ page, context }, info) => {
+  test.skip(!hasTag('v1.3.0'), 'Falta la etiqueta v1.3.0 en esta copia del repositorio');
+  test.setTimeout(60_000);
+  const root = info.outputPath('web');
+  await publishTag('v1.3.0', root);
+  const { server, url, key } = await serve(root);
+  try {
+    await page.goto(url);
+    await expect(page.getByTestId('offline-status')).toContainText('Disponible sin conexión');
+    await keepSomething(page, url);
+    // Una partida detenida en la carta de los cincuenta años, empezada con la versión publicada.
+    await page.goto(url + '#juegos/game.two-views');
+    await page.getByText('Jugar con turnos o en cooperación', { exact: true }).click();
+    await page.getByRole('button', { name: 'Empezar', exact: true }).click();
+    await page.getByRole('button', { name: 'Siguiente ronda' }).click();
+    await page.getByRole('button', { name: 'Siguiente ronda' }).click();
+    await expect(page.locator('.game-round')).toContainText('Algo que probablemente habrá desaparecido.');
+    const game = page.url();
+    const before = await stored(page, key);
+    const target = (await readFile(new URL('sw.js', current), 'utf8')).match(/const VERSION = '([^']+)'/)[1];
+
+    await cp(current, root, { recursive: true, force: true });
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.getByRole('complementary', { name: 'Actualización' }).getByRole('button', { name: 'Actualizar ahora' }).click();
+
+    await expect(page.locator('[data-version]')).toHaveText(target, { timeout: 20_000 });
+    expect(page.url()).toBe(game);
+    await expectKept(page, key, before);
+    await expect(page.getByRole('button', { name: 'Terminar partida' })).toBeVisible();
+    await expect(page.locator('.game-round')).toContainText('Algo que probablemente habrá desaparecido.');
+    await context.setOffline(true);
+    await page.goto(url + '#juegos/mazo/azar');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Otra carta' })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+    server.close();
+  }
+});
+
+test('una copia más vieja entregada por el servidor no se ofrece como versión nueva', async ({ page }, info) => {
+  test.skip(!hasTag('v1.3.0'), 'Falta la etiqueta v1.3.0 en esta copia del repositorio');
+  const root = info.outputPath('web');
+  const stale = info.outputPath('stale');
+  await cp(current, root, { recursive: true });
+  await publishTag('v1.3.0', stale);
+  const { server, url } = await serve(root);
+  try {
+    await page.goto(url);
+    await expect(page.getByTestId('offline-status')).toContainText('Disponible sin conexión');
+    await cp(join(stale, 'sw.js'), join(root, 'sw.js'), { force: true });
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await expect.poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).waiting)), { timeout: 15_000 }).toBe(true);
+    // Margen mayor que la espera de respuesta de la copia en espera.
+    await page.waitForTimeout(2500);
+    await expect(page.getByRole('complementary', { name: 'Actualización' })).toBeHidden();
+    await expect(page.getByTestId('offline-status')).toContainText('Disponible sin conexión');
+  } finally {
+    server.close();
+  }
+});

@@ -1,5 +1,32 @@
 # Pruebas
 
+## Versión 1.4.0
+
+Ejecución del 5 de diciembre de 2026. Windows 11, Node.js 22.21.0, Playwright 1.65.2 con Microsoft Edge 158 (`OFDM_BROWSER_CHANNEL=msedge`). Tamaños, toques, hora y falta de red emulados.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm run test:e2e` | 111 aprobadas: 37 escenarios en 320 × 640, Pixel 7 y escritorio. |
+| `npm run test:unit` | 53 aprobadas. |
+| `python -X utf8 tests/phase1c_import_test.py` | 3 aprobadas. |
+| `npm run check` | 90 referencias locales y 40 archivos de precaché. Código e interfaz 430.925 B, datos 520.681 B, fotografías 647.918 B. |
+
+Escenarios nuevos: [baraja y capa editorial](tests/mazo.test.mjs), [cartas, fichas y mapa](tests/cartas.spec.mjs), carta elegida y registro por carta en [partidas](tests/games.test.mjs), actualización desde la etiqueta v1.3.0 y copia vieja entregada por el servidor en [actualización](tests/update.spec.mjs).
+
+Defectos comprobados y corregidos:
+
+| Defecto | Cómo se comprobó |
+| --- | --- |
+| Empezar por turnos desde una carta libre abría otra carta | Reproducido en el sitio publicado 1.3.0 |
+| Completar una carta abierta anotaba sólo el juego | Registro del dispositivo |
+| Los 20 enigmas tenían las mismas dos pistas | Revisión de datos |
+| Enigmas ambiguos, sin solución o con respuesta errónea | Revisión uno por uno |
+| Aviso de versión nueva cuando el servidor entrega una copia anterior | Reproducido en local sirviendo el `sw.js` de 1.2.0 a la 1.3.0 |
+| «Ninguno.», números de catálogo y rellenos visibles | Recorrido del sitio publicado |
+| Una partida de «Una premisa, dos miradas» detenida en la carta de los cincuenta años cambiaba de carta al actualizar (introducido durante 1.4, no publicado) | Prueba de actualización desde v1.3.0, en rojo antes de corregir |
+
+Sobre el aviso visto en una pestaña con 1.3.0: sólo se pudo reproducir con un servidor que devuelve una copia anterior. No se puede afirmar que haya sido eso lo observado. En el sitio publicado se encontró un único despliegue de 1.3.0 y ninguna copia en espera.
+
 ## Versión 1.3.0
 
 Ejecución del 5 de diciembre de 2026. Windows 11, Node.js 22.21.0, Playwright 1.65.2 con Microsoft Edge 158 (`OFDM_BROWSER_CHANNEL=msedge`). Los tamaños de Android, los toques, la hora, la ubicación y la falta de red fueron emulados.

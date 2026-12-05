@@ -1,5 +1,16 @@
 # Decisiones
 
+## Iteración 1.4
+
+- Los textos nuevos viven en `web/data/cartas.json`, una capa editorial sobre la investigación. `experiencias.json` y el importador no cambian, los identificadores se conservan y, si la capa no carga, la aplicación muestra los textos documentados.
+- Las ganas son etiquetas de cada carta y un filtro sobre el mismo catálogo. No hay cuestionario, perfil ni aprendizaje. Los dos filtros de situación son opcionales y se recuerdan en el dispositivo.
+- La memoria de la baraja vence a las doce horas sin sacar cartas. «Otra carta» no cuenta como descarte: pasar una carta no es rechazarla. El descarte sigue en las propuestas de Inicio.
+- Las cartas por contexto no entran en los mazos generales, porque sin el lugar adecuado pierden sentido. Cada ficha propone siempre la misma, para que no parezca relleno al azar.
+- Una partida por turnos de un juego abierto saca cartas de la misma baraja. Los juegos de respuesta se recorren en orden, empezando por la primera sin resolver.
+- «Registrar como hecha» y «Marcar como hecha» pasan a «La hicimos». Se actualizaron las dos pruebas que usaban el texto anterior.
+- El presupuesto de código y estilos precacheados sube de 420 a 432 KiB para la baraja y la comprobación de versión. Ocupa 430.925 B. El de datos no cambia.
+- La copia en espera informa su versión. Las anteriores a 1.4.0 no responden, y eso alcanza para saber que son más viejas.
+
 - La preparación técnica aporta Leaflet local, el cálculo geométrico, el adaptador previo de rutas, el almacenamiento, pruebas y el ciclo del Service Worker. La nueva interfaz comparte un esquema público normalizado y usa navegación por fragmentos bajo la subruta de Pages.
 - Mantener los identificadores de investigación y un índice de alias. Conservar centroide y procedencia en el catálogo, y la puerta del Botánico en el recurso de rutas. Las tres capturas se recalcularon con Valhalla hacia Av. Santa Fe 3951. La consulta en línea a FOSSGIS queda a demanda.
 - Clasificar factibilidad temporal antes del ranking. Al operar sin red peatonal para una ficha, usar un tiempo orientativo y rotular la distancia geodésica. Mostrar ventanas publicadas y dudas de cupo o acceso. Respetar el cierre tras medianoche, las funciones múltiples y el margen indicado por una fuente.

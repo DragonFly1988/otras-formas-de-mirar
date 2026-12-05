@@ -1,5 +1,5 @@
 // Bump when any public file changes to keep the release coherent offline.
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.4.0';
 const PREFIX = `ofdm-shell:${self.registration.scope}:`;
 const CACHE = PREFIX + VERSION;
 const CORE = [
@@ -7,8 +7,8 @@ const CORE = [
   'manifest.webmanifest', 'icons/app-192.png', 'icons/app-512.png',
   'js/app.js', 'js/shell.js', 'js/context.js', 'js/explore-view.js', 'js/view.js',
   'js/recommendations.js', 'js/identity.js', 'js/location-tracking.js', 'js/games-view.js', 'js/map-view.js',
-  'js/geometry.js', 'js/storage.js', 'js/routing.js', 'js/places.js',
-  'data/experiencias.json', 'data/walking.json',
+  'js/geometry.js', 'js/storage.js', 'js/routing.js', 'js/places.js', 'js/mazo.js', 'js/mazo-view.js',
+  'data/experiencias.json', 'data/walking.json', 'data/cartas.json',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
   'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/marker-icon-2x.png',
@@ -33,6 +33,8 @@ const fromLegacy = async () => (await caches.keys()).some(key => LEGACY.includes
 
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  // La página sólo ofrece actualizar si la copia en espera es realmente más nueva.
+  if (event.data?.type === 'GET_VERSION') event.ports[0]?.postMessage(VERSION);
 });
 
 self.addEventListener('install', event => {

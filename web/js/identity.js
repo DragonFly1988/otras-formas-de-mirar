@@ -7,6 +7,7 @@ export function editorialType(item = {}) {
   if (item.type==='object') return 'art';
   if (item.type==='event') return 'event';
   if (item.type==='game' || item.type==='game_content') return 'play';
+  if (item.type==='card') return 'look';
   if (item.type==='prompt') return tags.includes('fotograf') ? 'photo' : 'look';
   if (/librer|libros usados|literatur/.test(tags)) return 'book';
   if (/fiambre|helad|picada|gastronom|queso/.test(tags)) return 'food';

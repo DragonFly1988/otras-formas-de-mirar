@@ -3,6 +3,7 @@ import { availability, stabilize, toPoint } from './recommendations.js';
 import { distance } from './geometry.js';
 import { distanceLabel, usefulSummary } from './places.js';
 import { el, mount, link, press, paragraph, normalize, itemText, readText, outside, imageAsset, labeledSummary, formats } from './view.js';
+import { cardFor, cardBody, facts } from './mazo.js';
 
 export const categories = [
   ['agenda','Agenda cultural', item=>item.type==='event'],
@@ -31,7 +32,12 @@ const profileFor = {agenda:'agenda',picada:'comprar',helado:'comprar',libros:'co
 const certainty = { CONFIRMED:'Datos confirmados en la fuente', PARTIAL:'Verificación parcial', UNKNOWN:'Datos por verificar',
   CONTRADICTED:'Las fuentes difieren', PROPOSED:'Propuesta editorial', CONFIRMED_AS_OF_REQUEST:'Calculado por el proveedor' };
 
-export function createExplore({data, items, byId, href, state, save, record, notify, getContext, setDestination, pick}) {
+// El número de orden del catálogo no le dice nada a quien está frente a la obra.
+const cleanSummary = item => /^Obra del catálogo de arte/.test(item.summary ?? '') ? item.observation_question : item.summary;
+
+const note = (...lines) => lines.some(Boolean) ? el('div',{class:'card-note'},lines) : null;
+
+export function createExplore({data, items, byId, href, state, save, record, notify, getContext, setDestination, showOnMap, pick}) {
   const assetMap = new Map(data.assets.map(item=>[item.id,item]));
   const sourceMap = new Map(data.sources.map(item=>[item.id,item]));
   const guideMap = new Map(data.botanical.map(item=>[item.id,item]));
@@ -77,8 +83,8 @@ export function createExplore({data, items, byId, href, state, save, record, not
       paragraph([horizon,group].filter(Boolean).join(' · '),'eyebrow'),
       el(level,{},link(item.title,href(item.id),'')),
       paragraph(kind==='event'?secondary || eventLine:secondary,'muted card-meta'),
-      paragraph(usefulSummary({summary:item.summary ?? item.description ?? item.text}).slice(0,170)),
-      row ? el('div',{class:'card-note'},paragraph(row.label),paragraph(distanceLine,'muted'),
+      paragraph(usefulSummary({summary:cleanSummary(item) ?? item.description ?? item.text}).slice(0,170)),
+      row ? note(row.label!=='A tu ritmo' && paragraph(row.label),paragraph(distanceLine,'muted'),
         paragraph(duration,'muted'),row.corridor && paragraph(item.quick_observation?.prompt),paragraph(extra,'muted'),
         row.travel!=null && paragraph(`${row.travel} min de caminata estimada${row.corridor ? ' por el trazado' : row.selectedRoute ? ' por el recorrido elegido' : row.route ? ' por ruta calculada' : ' (orientativa)'}`,'muted'))
         : item.visit_availability==='UNKNOWN' && paragraph('Apertura por confirmar','muted'));
@@ -122,10 +128,11 @@ export function createExplore({data, items, byId, href, state, save, record, not
     const maps = search && outside('Abrir en Google Maps',`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(search)}`);
     return el('div',{class:'actions section'},
       canMap && offerDestination && press('Elegir como destino',()=>setDestination(item.id),'button primary'),
+      canMap && offerDestination && toPoint(item.coordinates) && showOnMap && press('Ver en el mapa',()=>showOnMap(item.id),'button'),
       canMap && maps,
       savedButton(item,'favorites','Guardar favorito','Quitar favorito'),
-      savedButton(item,'pending','Leer después','Quitar pendiente'),
-      item.type==='prompt' && press('Marcar como hecha',()=>{record('completar',item.id);notify('Consigna completada.');}));
+      item.type!=='prompt' && savedButton(item,'pending','Leer después','Quitar pendiente'),
+      item.type==='prompt' && press('La hicimos',()=>{record('completar',item.id);notify('Anotada en tu cuaderno.');},'chip'));
   }
 
   function details(root, item, parent='explorar') {
@@ -136,9 +143,10 @@ export function createExplore({data, items, byId, href, state, save, record, not
     const nearby = data.relations.filter(rel=>rel.from_id===item.id || rel.to_id===item.id)
       .map(rel=>rel.from_id===item.id?rel.to_id:rel.from_id);
     const related = smallList([...(item.related_ids ?? []),...nearby,
-      ...(role==='object' ? ['prompt.sculpture-gaze','prompt.viewpoint-change','place.jardin-botanico'] : [])]);
+      ...(role==='object' ? ['place.jardin-botanico'] : [])].filter(id=>id!==item.id));
+    const idea = role!=='prompt' && cardFor(data,{...item,type:role});
     const status = availability({...item,type:role},getContext());
-    const summary = [item.summary,item.description,item.history,item.text,item.note,item.catalog_note].filter(Boolean);
+    const summary = [role==='object' ? null : item.summary,item.description,item.history,item.text,item.note,item.catalog_note].filter(Boolean);
     const back=link(parent==='miradas'?'Volver a Miradas':role==='object'?'Volver al Botánico':'Volver a Explorar',
       parent==='miradas'?'#miradas':role==='object'?'#explorar/botanico':'#explorar','chip');
     back.dataset.back='';
@@ -149,8 +157,10 @@ export function createExplore({data, items, byId, href, state, save, record, not
       item.is_fiction && paragraph(item.fiction_label || 'Ficción para jugar','notice'),
       // La decisión (ir, guardar) queda arriba: no hace falta leer toda la ficha para elegir.
       ['place','event'].includes(role) && paragraph(status.label,'notice'),
-      actions(item.address ? {...item,type:role} : item),
-      el('div',{class:role==='prompt'?'panel consigna':'detail-body'},[...new Set(summary)].map(s=>String(s).split('\n').filter(Boolean).map(line=>paragraph(line)))),
+      role!=='prompt' && actions(item.address ? {...item,type:role} : item),
+      el('div',{class:role==='prompt'?'panel consigna':'detail-body'},[...new Set(summary)].map(s=>String(s).split('\n').filter(Boolean).map(line=>paragraph(line))),
+        role==='prompt' && paragraph(facts(item),'card-facts')),
+      role==='prompt' && actions(item),
       role==='route' && paragraph(`${(item.distance_m/1000).toLocaleString('es-AR',{maximumFractionDigits:2})} km · ${Math.round(item.duration_seconds/60)} min de caminata estimada`),
       role==='route' && link('Comparar en el mapa','#mapa'),
       photo.length>0 && el('div',{class:'photos'},photo.map(asset=>imageAsset(asset))),
@@ -161,11 +171,16 @@ export function createExplore({data, items, byId, href, state, save, record, not
       paragraph(readText(item.access)),
       paragraph(item.creator && `Autoría · ${Array.isArray(item.creator)?item.creator.join(', '):item.creator}`),
       (item.observation_question || item.quick_observation) && el('aside',{class:'art-notes'},el('h2',{},item.quick_observation?'Treinta segundos para mirar':'Para mirar'),paragraph(item.quick_observation?.prompt ?? item.observation_question)),
-      paragraph(item.location_note),paragraph(item.fiction_label),paragraph(item.material && `Material · ${item.material}`),
-      role==='object' && paragraph('Ubicación individual dentro del jardín sin verificar.','muted'),
+      paragraph(/^En el catálogo del Botánico/.test(item.location_note ?? '')
+        ? 'Ubicación individual dentro del jardín sin verificar. Tampoco si hoy está exhibida.' : item.location_note),paragraph(item.fiction_label),paragraph(item.material && `Material · ${item.material}`),
+      role==='object' && !item.location_note && paragraph('Ubicación individual dentro del jardín sin verificar.','muted'),
       role==='place' && item.coordinates == null && !normalize(item.title).includes('botanico') && paragraph('Disponible por dirección o barrio. Punto en el mapa sin verificar.','muted'),
+      idea && el('section',{class:'section carta ficha-idea','data-mood':idea.card.moods?.[0] ?? 'azar'},
+        el('p',{class:'eyebrow'},'Para hacer acá'),el('h2',{},idea.card.title),cardBody(idea.card),
+        el('div',{class:'actions'},link('Abrir la carta','#juegos/mazo/'+idea.card.id,'button'),
+          link('Otras para este lugar','#juegos/mazo/'+idea.context,'inline-action'))),
       related && el('section',{class:'section'},el('h2',{},'Seguir mirando'),related),
-      (source || item.status || item.coordinate_provenance || item.missing_information?.length) &&
+      role!=='prompt' && (source || item.status || item.coordinate_provenance || item.missing_information?.length) &&
         labeledSummary('Fuentes y datos por verificar',source,paragraph(certainty[item.status]),
           paragraph(item.last_verified && `Consulta de la documentación · ${item.last_verified}`),
           paragraph(readText(item.coordinate_provenance?.precision_class),'muted'),

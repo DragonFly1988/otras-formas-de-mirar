@@ -1,8 +1,12 @@
 # Otras formas de mirar
 
-[Abrí el paseo](https://dragonfly1988.github.io/otras-formas-de-mirar/) desde Android o desde otro navegador. Inicio reúne propuestas según la hora de Buenos Aires. Mapa permite buscar un destino, mirar cada punto sin salir de él, comparar caminatas guardadas y seguir el paseo si se activa. Explorar, Miradas y Juegos abren el catálogo, las consignas y las partidas. Tu cuaderno guarda favoritos, fichas pendientes y un registro que se puede exportar o eliminar en el dispositivo.
+[Abrí el paseo](https://dragonfly1988.github.io/otras-formas-de-mirar/) desde Android o desde otro navegador. Inicio reúne propuestas según la hora de Buenos Aires. Mapa permite buscar un destino, mirar cada punto sin salir de él, comparar caminatas guardadas y seguir el paseo si se activa. Explorar, Miradas y Juegos abren el catálogo, las consignas y las partidas. Si no saben qué hacer, elijan unas ganas en Inicio o en Juegos y saquen una carta. Tu cuaderno guarda favoritos, fichas pendientes y un registro que se puede exportar o eliminar en el dispositivo.
 
 Para usar el contenido sin conexión, abrí el sitio con internet hasta que el pie indique que la copia está disponible. Las consultas de calles, rutas nuevas y Google Maps usan servicios externos y se inician con un control explícito.
+
+## Cartas y textos
+
+Las cartas y las reformulaciones están en `web/data/cartas.json`: `cards` agrega propuestas y `overrides` reemplaza campos de fichas existentes por identificador, sin tocar los datos de investigación. No cambies un identificador publicado.
 
 ## Desarrollo
 

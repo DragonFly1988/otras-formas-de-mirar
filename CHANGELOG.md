@@ -1,5 +1,18 @@
 # Cambios
 
+## 1.4.0 · 5 de diciembre de 2026
+
+- 62 cartas nuevas que se entienden sin abrir reglas: cinco para cada uno de los diez juegos abiertos y doce para librerías, pausas, esculturas y calles.
+- 48 consignas, 84 tarjetas de juego y las invitaciones de los 16 juegos reescritas en un tono más cercano. «Dentro de cincuenta años» queda textual.
+- Enigmas: cada uno tiene sus dos pistas y se reemplazaron o corrigieron los ambiguos, erróneos o sin solución.
+- «¿Qué tienen ganas de hacer?» en Inicio y Juegos: Pensar, Reírse, Mirar alrededor, Conversar, Crear juntos o azar, con filtros opcionales para caminar, estar sentados o tener poco tiempo.
+- Baraja con memoria de doce horas: no repite hasta dar la vuelta, deja volver a la carta anterior y reserva para el final lo ya hecho.
+- Se registra y se guarda cada carta. El cuaderno suma «Lo que ya hicieron».
+- Empezar por turnos conserva la carta elegida.
+- Las fichas ofrecen «Para hacer acá» cuando viene al caso y «Ver en el mapa» sin cambiar el destino. El mapa suma «Una mirada para el camino».
+- El aviso de actualización sólo aparece si la copia en espera es más nueva que la que está en uso.
+- Se quitan textos internos: «Ninguno.», números de catálogo, líneas de verificación duplicadas, rellenos al revelar y cajas vacías.
+
 ## 1.3.0 · 5 de diciembre de 2026
 
 - Mapa rediseñado para explorar: ocupa la pantalla, con buscador de destino, categorías, controles superpuestos (seguir, ver todo el recorrido, calles reales), marcadores por tipo y agrupación de puntos cercanos.

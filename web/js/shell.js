@@ -61,6 +61,21 @@ updateNow?.addEventListener('click', applyUpdate);
 footerUpdate?.addEventListener('click', applyUpdate);
 updateLater?.addEventListener('click', () => { banner.hidden = true; });
 
+const parts = version => String(version).match(/\d+/g)?.map(Number) ?? [];
+// Pregunta la versión a la copia en espera; las anteriores a 1.4.0 no responden y son más viejas.
+const newer = worker => new Promise(resolve => {
+  const channel = new MessageChannel();
+  const give = value => { clearTimeout(timer); channel.port1.close(); resolve(value); };
+  const timer = setTimeout(give, 1500, false);
+  channel.port1.onmessage = ({data}) => {
+    const next = parts(data);
+    const mine = parts(document.querySelector('[data-version]')?.textContent);
+    const first = next.findIndex((value, i) => value !== mine[i]);
+    give(first >= 0 && next[first] > (mine[first] ?? 0));
+  };
+  worker.postMessage({type:'GET_VERSION'}, [channel.port2]);
+});
+
 async function setupOffline() {
   if (!window.isSecureContext || !('serviceWorker' in navigator)) {
     status.textContent = 'Modo sin conexión no disponible. Usá HTTPS o localhost.';
@@ -69,9 +84,13 @@ async function setupOffline() {
   const worker = navigator.serviceWorker;
   let controlled = Boolean(worker.controller);
   const registration = await worker.register(new URL('sw.js', appBase), { updateViaCache: 'none' });
-  function showStatus() {
+  async function showStatus() {
     if (outdated) return;
-    if (registration.waiting && worker.controller) {
+    const waiting = registration.waiting;
+    // Un servidor desactualizado puede entregar una copia anterior: ésa no se ofrece como novedad.
+    const offered = waiting && worker.controller && await newer(waiting);
+    if (outdated || waiting !== registration.waiting) return;
+    if (offered) {
       status.textContent = 'Actualización preparada. Se aplica cuando quieras.';
       reveal(footerUpdate, true);
       // El aviso se ofrece una vez por versión descargada; «Más tarde» deja el botón al pie.

@@ -99,7 +99,7 @@ body { text-rendering:optimizeLegibility; }
 .home-deck { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .home-deck > :first-child { grid-column:1/-1; }
 .home-deck > :first-child h3 { font-size:clamp(1.5rem,6vw,2.4rem); }
-.home-deck .discard { min-height:38px; }
+.home-deck .discard { min-height:44px; }
 .home-agenda { margin-top:2rem; }
 .moment-later { margin:1.4rem 0 .7rem; }
 .listing-card { position:relative; display:flex; flex-direction:column; align-items:flex-start; padding:clamp(.9rem,3vw,1.45rem); }

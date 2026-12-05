@@ -93,8 +93,8 @@ test('fichas, medios, consignas, partidas y caminatas tras recarga offline',asyn
   await nav(page,'Miradas').click();
   await page.getByRole('link',{name:'Dentro de cincuenta años'}).click();
   await page.getByRole('link',{name:'Jugar de a dos'}).click();
-  await page.getByRole('button',{name:'Registrar como hecha'}).click();
-  await expect(page.getByText('Propuesta registrada en tu cuaderno.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'La hicimos'}).click();
+  await expect(page.getByText('Anotada en tu cuaderno.',{exact:true})).toBeVisible();
   await page.goto('./#juegos/game.logic-duel');
   await page.getByRole('button',{name:'Empezar',exact:true}).click();
   await page.getByRole('button',{name:'Terminar partida',exact:true}).click();
