@@ -4,6 +4,10 @@
 
 Para usar el contenido sin conexión, abrí el sitio con internet hasta que el pie indique que la copia está disponible. Las consultas de calles, rutas nuevas y Google Maps usan servicios externos y se inician con un control explícito.
 
+## Caminar
+
+En el mapa, tocá un lugar y elegí «Ir hasta acá» o «Pasar por acá». «Otra manera de caminar» genera variantes sobre calles guardadas y «¿Necesitan algo?» muestra comercios cercanos al camino. Todo eso se calcula en el teléfono. El recorrido elegido queda guardado hasta 12 horas. Datos de calles y comercios: © OpenStreetMap contributors, ODbL.
+
 ## Cartas y textos
 
 Las cartas y las reformulaciones están en `web/data/cartas.json`: `cards` agrega propuestas y `overrides` reemplaza campos de fichas existentes por identificador, sin tocar los datos de investigación. No cambies un identificador publicado.

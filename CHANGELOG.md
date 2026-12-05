@@ -1,5 +1,17 @@
 # Cambios
 
+## 1.5.0 · 5 de diciembre de 2026
+
+- «Ir hasta acá» deja el recorrido calculado y a la vista, también desde Explorar, Inicio y los guardados. Sin conexión incluida, dentro del callejero guardado.
+- Formas de caminar generadas en el teléfono sobre calles de OpenStreetMap: Escalonado, Zigzag, Tramos largos, Por otro lado, Calles tranquilas y Deriva, con temática y tiempo adicional opcionales.
+- Las alternativas explican distancia, tiempo, diferencia, dobladas, calles, parecido con el directo y lugares al paso, y se pueden elegir tocando el trazado.
+- «En el camino, en orden»: lugares numerados según el avance, con distancia de recorrido, tiempo y separación, enlazados con el mapa.
+- Hasta seis paradas: ordenar, marcar como visitada, omitir o quitar. Ya no se reemplazan entre sí.
+- El avance distingue sobre el trazado, apartado, afuera o posición imprecisa. Salir del trazado no reinicia el recorrido y se ofrece retomarlo, ir al destino o buscar otro camino desde ahí.
+- El recorrido elegido y las paradas siguen después de cerrar la aplicación.
+- «¿Necesitan algo?»: agua, kiosco, supermercado, panadería, picada, sentarse, baño y farmacia, con datos de OpenStreetMap del 5/12/2026.
+- El mapa y «De camino» usan el mismo avance.
+
 ## 1.4.0 · 5 de diciembre de 2026
 
 - 62 cartas nuevas que se entienden sin abrir reglas: cinco para cada uno de los diez juegos abiertos y doce para librerías, pausas, esculturas y calles.

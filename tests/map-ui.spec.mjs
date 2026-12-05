@@ -42,8 +42,10 @@ test('un punto se consulta sin salir del mapa y sus acciones funcionan', async (
   await page.goBack();
   await expect(preview.getByRole('button', { name: 'Guardado ✓' })).toBeVisible();
 
-  await preview.getByRole('button', { name: 'Ir', exact: true }).click();
+  await preview.getByRole('button', { name: 'Ir hasta acá', exact: true }).click();
   await expect(page.getByRole('button', { name: /Cambiar destino: Cadore/ })).toBeVisible();
+  // Desde la 1.5.0 el recorrido aparece sin un segundo paso.
+  await expect(page.getByRole('button', { name: /Directa por calles.*km/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('link', { name: 'Abrir Google Maps' })).toHaveAttribute('href', /travelmode=walking/);
 });
 

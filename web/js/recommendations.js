@@ -134,9 +134,11 @@ function routeProgress(context) {
   const origin=context.location;
   const accuracy=origin?.accuracy ?? 0;
   const location=origin && accuracy<=140 ? nearRoute(origin,route.geometry) : null;
-  const liveProgress=location && location.offsetM<=Math.max(140,accuracy*2) ? location.alongM : null;
+  // El avance seguido por el mapa manda: salir del trazado no devuelve el paseo al comienzo.
+  const tracked=route.progress && route.progress.status!=='sin-gps' ? route.progress : null;
+  const liveProgress=tracked ? tracked.alongM : location && location.offsetM<=Math.max(140,accuracy*2) ? location.alongM : null;
   const length=route.geometry.reduce((sum,pos,index,line)=>index ? sum+distance(line[index-1],pos) : 0,0);
-  const approach=liveProgress===null ? null : location.offsetM;
+  const approach=liveProgress===null ? null : location?.offsetM ?? tracked?.offsetM ?? 0;
   const pace=route.durationS>0 && length>0 ? length/(route.durationS/60) : 72;
   return {route,origin,progress:liveProgress,length,approach,pace};
 }

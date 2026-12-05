@@ -2,6 +2,7 @@ import { appBase, namespace, themes, applyTheme } from './shell.js';
 import { createContext } from './context.js';
 import { createEventLog } from './storage.js';
 import { createLocationTracking } from './location-tracking.js';
+import { advance, savedWalk, removeStop } from './walk.js';
 import { chooseIdentity, keepIdentity, editorialType } from './identity.js';
 import { recommend, stabilize, toPoint, timeLabel } from './recommendations.js';
 import { createExplore } from './explore-view.js';
@@ -101,6 +102,14 @@ const compiled = Promise.all([content, walks, editorial]).then(([content, walkin
     if (typeof alias==='string') byId.set(alias,item);
   }
   const garden = byId.get(gardenId);
+  // Un recorrido generado vuelve a estar disponible para las propuestas después de recargar.
+  const kept = savedWalk(state, state.destination ?? gardenId);
+  if (kept && !state.activeRoute) {
+    const route = kept.route;
+    state.activeRoute = {id:route.id,destinationId:kept.destinationId,originId:route.origin_id,geometry:route.geometry,
+      distanceM:route.distance_m,durationS:route.duration_seconds,stops:route.stop_ids,detours:{}};
+    advance(state);
+  }
   function savedPlan(routeGroup) {
     const selected=routeGroup?.find(item=>item.id===state.walkingRoute) ?? routeGroup?.find(item=>!item.stop_ids?.length);
     if (!selected) return null;
@@ -136,7 +145,11 @@ const compiled = Promise.all([content, walks, editorial]).then(([content, walkin
     if ((state.destination ?? gardenId)!==id) {
       delete state.activeRoute;
       delete state.walkingRoute;
+      delete state.walk;
+      delete state.progress;
+      delete state.destinationExtra;
     }
+    removeStop(state,id);
     state.destination=id;
     save();
     record('cambiar-destino',id);
@@ -148,7 +161,7 @@ const compiled = Promise.all([content, walks, editorial]).then(([content, walkin
   return {data,walking,items,byId,href,open,garden,context,pick,ui,setDestination};
 });
 
-const tracking=createLocationTracking({state,notify,onChange:()=>queueMicrotask(()=>refreshCards?.(true))});
+const tracking=createLocationTracking({state,notify,onChange:()=>{advance(state);save();queueMicrotask(()=>refreshCards?.(true));}});
 
 function themeFor(section,id,context,{app,rows=[],item,background=false}={}) {
   const garden=toPoint(app?.walking?.access?.coordinates ?? app?.garden?.coordinates);

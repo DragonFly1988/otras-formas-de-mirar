@@ -1,5 +1,20 @@
 # Decisiones
 
+## Iteración 1.5
+
+- Los recorridos nuevos se calculan sobre una red de calles guardada (`web/data/calles.json`: 1.341 esquinas, 2.221 tramos, entre -34,617/-58,427 y -34,577/-58,390) y no con puntos intermedios enviados a un servicio. Funciona sin conexión, no entrega la ubicación a nadie, no consume servicios públicos y la deriva se puede reproducir con su semilla. Se probó una consulta a FOSSGIS con puntos intermedios y coordenadas públicas: respondió, pero no permite controlar la forma.
+- La red incluye calles y peatonales; excluye autopistas, accesos privados, vías de servicio, veredas sueltas y senderos de parques. Se supone que se puede cruzar en las esquinas.
+- Algoritmo: Dijkstra sobre tramos con sentido, sin media vuelta. Escalonado, Zigzag y Tramos largos penalizan doblar antes o después de un número de cuadras (3-1-1-2, 1-1-2-1 y 4-9-2-7). Por otro lado encarece las calles a menos de 260 m del directo; Calles tranquilas, las avenidas; Deriva, calles al azar según una semilla. La temática abarata tramos cercanos a lugares afines. Si el resultado supera el tiempo elegido se suaviza el patrón. Los rulos se recortan y no se ofrecen variantes que compartan más del 85 % con una ya mostrada.
+- Los patrones son orientativos: la trama real, las diagonales y el tiempo elegido los deforman.
+- Los puntos que dan forma a un recorrido no existen como paradas: las paradas son sólo las que se eligen.
+- Una parada nueva se intercala donde menos alarga el paseo en línea recta; el orden se puede cambiar.
+- Desvío: hasta 40 m (o la precisión) es sobre el trazado; hasta 110 m, apartado; más allá se confirma con dos lecturas separadas por 20 s, con un minuto sostenido o con una lectura precisa a más de 350 m. Con precisión peor que 100 m no cambia nada. Para volver alcanza con estar a menos de 70 m. Nada se recalcula solo.
+- El recorrido generado se guarda en el dispositivo hasta 12 horas. Si la partida salió del GPS y no marcaron «Recordar la última posición», se quitan los primeros 200 m. «Borrar paradas y recorrido guardado» lo elimina.
+- Google Maps recibe partida, destino y hasta tres paradas; no puede reproducir el trazado generado y la aplicación lo dice.
+- «Intención del recorrido» y «Azar» se reemplazan por la temática y por las formas de caminar.
+- «Ir» y «Agregar parada» pasan a «Ir hasta acá» y «Pasar por acá».
+- Presupuestos de precaché: código e interfaz sube de 432 a 500 KiB y datos de 525 a 660 KiB, por el cálculo local y las dos capas de OpenStreetMap.
+
 ## Iteración 1.4
 
 - Los textos nuevos viven en `web/data/cartas.json`, una capa editorial sobre la investigación. `experiencias.json` y el importador no cambian, los identificadores se conservan y, si la capa no carga, la aplicación muestra los textos documentados.

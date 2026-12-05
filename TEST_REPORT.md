@@ -1,5 +1,31 @@
 # Pruebas
 
+## Versión 1.5.0
+
+Ejecución del 5 de diciembre de 2026. Windows 11, Node.js 22.21.0, Playwright 1.65.2 con Microsoft Edge 158 (`OFDM_BROWSER_CHANNEL=msedge`). Tamaños, toques, hora, ubicación, pantalla oculta y falta de red emulados.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm run test:e2e` | 138 aprobadas: 46 escenarios en 320 × 640, Pixel 7 y escritorio. |
+| `npm run test:unit` | 65 aprobadas. |
+| `python -X utf8 tests/phase1c_import_test.py` | 3 aprobadas. |
+| `npm run check` | aprobado. |
+
+Escenarios nuevos en [lógica del paseo](tests/walk.test.mjs), [mapa](tests/walk.spec.mjs) y [actualización](tests/update.spec.mjs): geometrías sobre la red, formas distintas, límites de tiempo, selección tocando el trazado, secuencia y mapa enlazados, varias paradas y recarga, comercios, desplazamiento, desvío leve y considerable, GPS impreciso, pantalla oculta, seguir desde la nueva posición, retomar, fallo del proveedor, sin conexión y actualización desde v1.4.0.
+
+Defectos de la 1.4.0 comprobados en el código y corregidos:
+
+| Defecto | Cambio |
+| --- | --- |
+| «Ir» a un lugar sin ruta guardada exigía una segunda consulta | El recorrido aparece calculado |
+| Agregar una parada calculaba una ruta que descartaba la anterior | Las paradas conviven |
+| Lejos del trazado, el mapa volvía el avance a cero y recomendaba lo ya pasado | El avance se conserva |
+| Mapa y «De camino» usaban umbrales de avance distintos | Un solo estado compartido |
+| Un recorrido consultado en línea se perdía al cerrar la aplicación | Se conserva 12 horas |
+| «Azar» sólo elegía entre rutas ya guardadas | Deriva genera caminos nuevos |
+
+Se cambiaron dos expectativas de pruebas anteriores porque cambió la interfaz a propósito: el botón «Ir» es «Ir hasta acá». No hubo pruebas en un teléfono físico ni caminando.
+
 ## Versión 1.4.0
 
 Ejecución del 5 de diciembre de 2026. Windows 11, Node.js 22.21.0, Playwright 1.65.2 con Microsoft Edge 158 (`OFDM_BROWSER_CHANNEL=msedge`). Tamaños, toques, hora y falta de red emulados.

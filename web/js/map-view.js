@@ -4,6 +4,10 @@ import { browserStore, createLastPosition } from './storage.js';
 import { routeFromOSRM } from './routing.js';
 import { availability } from './recommendations.js';
 import { distanceLabel, kindLabels, matchesKind, observationTime, placeKind, svgIcon, usefulSummary } from './places.js';
+import { loadGraph, walk as planWalk, drift, sameWalk, lineLength, shapes, walkSpeed } from './streets.js';
+import { addStop as pushStop, advance, findUtils, hoursLine, keepWalk, loadUtils, markStop, mapsStops, moveStop,
+  pendingStops, readStops, removeStop as dropStop, savedWalk, sequence, utilKinds } from './walk.js';
+import { deviationPanel, formsPanel, minutes as walkMinutes, needsPanel, sequenceRows, stopsPanel, themes } from './walk-panels.js';
 
 const plaza = {
   id: 'place.plaza-primero-de-mayo',
@@ -21,17 +25,28 @@ const streetTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const walkingRouter = 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/';
 const walkingRequestInterval = 1_100;
 const routeSessions = new WeakMap();
-let liveSequence = 0;
-const profiles = {
-  directo: 'Directo',
-  explorar: 'Explorar',
-  arquitectura: 'Arquitectura',
-  libros: 'Libros',
-  gastronomia: 'Gastronomía',
-  fotografia: 'Fotografía',
-  insolito: 'Insólito',
-  azar: 'Azar',
-};
+// Parte del reloj para que un recorrido recuperado tras recargar no repita identificador.
+let liveSequence = Date.now() % 1e9;
+// La temática ordena además los recorridos guardados que pasan por algo afín.
+const themeProfiles = { arquitectura: 'arquitectura', arte: 'arquitectura', libros: 'libros', gastronomia: 'gastronomia', fotografia: 'fotografia', curiosidades: 'insolito' };
+const graphFile = new URL('../data/calles.json', import.meta.url);
+const utilsFile = new URL('../data/utiles.json', import.meta.url);
+const layers = new Map();
+function layer(file, read) {
+  if (!layers.has(file.href)) {
+    layers.set(file.href, fetch(file, { credentials: 'omit' }).then(response => {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    }).then(read).catch(error => {
+      layers.delete(file.href);
+      throw error;
+    }));
+  }
+  return layers.get(file.href);
+}
+const utilBadges = { super: 'S', kiosco: 'K', almacen: 'Al', panaderia: 'P', farmacia: 'F', bano: 'WC', agua: 'Ag', plaza: 'Pz' };
+const shortDate = value => value.split('-').reverse().map(Number).join('/');
+const signed = (value, units) => (value < 0 ? '−' : '+') + units(Math.abs(value));
 const featuredStops = {
   explorar: ['place.museo-xul-solar', 'place.reale-gourmet'],
   arquitectura: ['place.museo-xul-solar'],
@@ -254,7 +269,7 @@ export function createMapView({ data, walking: initialWalking, state, save, open
   }));
   const last = createLastPosition(browserStore, namespace);
   // Contexto que se conserva al ir a una ficha y volver: vista, punto elegido y parada agregada.
-  const memory = mapMemory.get(state) ?? { selected: null, view: null, viewKey: '', stop: null, moreNearby: false };
+  const memory = mapMemory.get(state) ?? { selected: null, view: null, viewKey: '', moreNearby: false, need: '', adjust: false, replan: false, drifts: [] };
   mapMemory.set(state, memory);
   let walking = initialWalking;
   let walkingPromise;
@@ -263,7 +278,10 @@ export function createMapView({ data, walking: initialWalking, state, save, open
   let stopNetworkUpdates;
   let rememberView;
   let category = filters.some(([id]) => id === state.mapCategory) ? state.mapCategory : 'all';
-  let profile = Object.hasOwn(profiles, state.walkingProfile) ? state.walkingProfile : 'directo';
+  let theme = themes.some(([id]) => id === state.walkTheme) ? state.walkTheme : '';
+  let budget = state.walkBudget ?? '20';
+  let graph = null;
+  let utils = null;
   let selectedRouteId = state.activeRoute?.id ?? state.walkingRoute;
   const rememberedRoutes = routeSessions.get(state);
   const compatibleSession = rememberedRoutes?.destinationId === (state.destination ?? garden.id);
@@ -271,6 +289,19 @@ export function createMapView({ data, walking: initialWalking, state, save, open
   let liveRoutes = compatibleSession ? rememberedRoutes.routes : [];
   let measuredDetours = compatibleSession ? rememberedRoutes.detours : Object.create(null);
   if (compatibleSession && rememberedRoutes.selected) selectedRouteId = rememberedRoutes.selected;
+  // El recorrido elegido sobrevive a cerrar la aplicación durante el paseo.
+  const kept = savedWalk(state, state.destination ?? garden.id);
+  if (kept && !liveRoutes.some(route => route.id === kept.route.id)) {
+    liveRoutes = [...liveRoutes, kept.route];
+    selectedRouteId = kept.route.id;
+  }
+  const registerUtil = item => {
+    if (!places.has(item.id)) places.set(item.id, { ...item, coordinates: [item.lng, item.lat], categories: [], util: item.kind ?? 'lugar' });
+    return places.get(item.id);
+  };
+  for (const extra of [state.destinationExtra, ...readStops(state)]) {
+    if (extra && !placeFor(extra.id)) registerUtil(extra);
+  }
   let generation = 0;
   let locationRequest = 0;
   let routingRequest = 0;
@@ -380,7 +411,6 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     routeList.setAttribute('role', 'group');
     routeList.setAttribute('aria-label', 'Alternativas a pie');
     const routeEmpty = element('p', '', 'muted map-route-empty');
-    const extraStop = element('div', '', 'map-extra-stop');
     const routeStatus = element('p', '', 'muted map-route-status');
     routeStatus.setAttribute('role', 'status');
     const maps = link('Abrir Google Maps', '', 'button primary');
@@ -390,18 +420,27 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     const onlineHint = element('p', '', 'muted ofdm-map-hint');
     const glance = element('a', 'Una mirada para el camino', 'inline-action map-glance');
     glance.href = '#juegos/mazo/caminando';
-    sheet.append(trip, routeEmpty, routeList, extraStop, routeStatus, tripActions, onlineHint, glance);
+    const away = element('div', '', 'walk-slot');
+    const forms = element('div', '', 'walk-slot');
+    const stopsBox = element('div', '', 'walk-slot');
+    const needsBox = element('div', '', 'walk-slot');
+    const end = action('Borrar paradas y recorrido guardado', endWalk, 'inline-button walk-end');
+    sheet.append(trip, away, routeEmpty, routeList, routeStatus, tripActions, onlineHint, forms, stopsBox, needsBox, glance, end);
 
     /* ---------- Cerca del recorrido ---------- */
     const nearby = element('section', '', 'section map-nearby');
     const listTitle = element('h2', 'Puntos en el entorno');
     const listExplanation = element('p', '', 'muted ofdm-map-hint');
     const pointsList = element('ul', '', 'ofdm-point-list');
+    const passedBox = element('details', '', 'walk-passed');
+    const passedList = element('ul', '', 'ofdm-point-list');
+    const passedTitle = element('summary', '');
+    passedBox.append(passedTitle, passedList);
     const moreNearby = action('', () => {
       memory.moreNearby = !memory.moreNearby;
       update({ keepView: true });
     }, 'chip');
-    nearby.append(listTitle, listExplanation, pointsList, moreNearby);
+    nearby.append(listTitle, listExplanation, pointsList, moreNearby, passedBox);
 
     /* ---------- Destino ---------- */
     const destinationPanel = element('section', '', 'panel section ofdm-map-destination');
@@ -503,15 +542,6 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     /* ---------- Opciones de recorrido ---------- */
     const routePanel = element('details', '', 'section details ofdm-route-panel');
     const routeBody = element('div', '', 'details-body');
-    const routeFilter = selectField('Intención del recorrido', Object.entries(profiles), profile, value => {
-      profile = value;
-      state.walkingProfile = value;
-      delete state.walkingRoute;
-      routeRequestOptions = null;
-      selectedRouteId = null;
-      save();
-      update();
-    });
     const routeExplanation = element('p', '', 'muted');
     const detourPanel = element('div', '', 'ofdm-map-detour');
     const detourSelector = selectField('Punto para la parada', [], '', () => {
@@ -523,13 +553,13 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     detourStatus.setAttribute('role', 'status');
     detourPanel.append(element('h3', '¿Cuánto suma pasar por un punto?'), detourSelector.field, compare, detourStatus,
       element('p', 'FOSSGIS recibe el origen, el destino y el punto elegido. La comparación usa la ruta directa a pie y el camino pasando por el punto.', 'muted ofdm-map-hint'));
-    routeBody.append(routeFilter.field, routeExplanation, detourPanel);
+    routeBody.append(routeExplanation, detourPanel);
     routePanel.append(element('summary', 'Opciones de recorrido'), routeBody);
 
     const legend = element('details', '', 'map-legend');
     const symbols = element('ul');
     const references = [['origin', 'Partida', 'A'], ['destination', 'Destino', 'B'], ['gps', 'Estás acá'],
-      ['discovery', 'Cerca del recorrido'], ['stop', 'Parada'],
+      ['discovery', 'Cerca del recorrido'], ['stop', 'Parada'], ['util', 'Punto útil', 'S'],
       ...Object.entries(kindLabels).filter(([kind]) => kind !== 'all')];
     for (const [kind, label, letter] of references) {
       const item = element('li');
@@ -584,6 +614,11 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     }
 
     const contextKey = () => [activeOrigin().kind, activeOrigin().id ?? activeOrigin().label, activeDestination().id, selectedRouteId ?? ''].join('|');
+    const moment = () => {
+      const local = contextNow()?.local;
+      if (!local) return {};
+      return { day: new Date(local.date + 'T12:00:00Z').getUTCDay(), minute: local.hour * 60 + local.minute };
+    };
 
     /* ---------- Calles reales ---------- */
     let streetPreference = readStreetPreference();
@@ -722,11 +757,15 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     }
 
     function chooseDestination(id) {
-      state.destination = id;
-      selector.select.value = placeFor(id)?.id ?? id;
+      const place = placeFor(id);
+      state.destination = place?.id ?? id;
+      if (place?.util) state.destinationExtra = { id: place.id, title: place.title, lat: place.lat, lng: place.lng };
+      else delete state.destinationExtra;
+      selector.select.value = state.destination;
+      dropStop(state, state.destination);
       resetRoutes();
       save();
-      record('cambiar-destino', id);
+      record('cambiar-destino', state.destination);
       update();
       onContextChange('destination');
       notify('Destino: ' + activeDestination().title);
@@ -746,6 +785,7 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       }
       drawPreview();
       drawPins?.();
+      markSelected();
       if (focus) preview.querySelector('h2')?.focus({ preventScroll: true });
     }
 
@@ -756,19 +796,37 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       preview.replaceChildren();
       stage.classList.remove('previewing');
       drawPins?.();
+      markSelected();
+    }
+
+    function detourTo(coords) {
+      const destination = mapCoordinates(activeDestination(), walking?.access);
+      if (!graph || !destination || !coords) return null;
+      const base = planWalk(graph, [activeOrigin(), destination]);
+      const via = base && planWalk(graph, [activeOrigin(), coords, destination]);
+      return via ? { distanceM: via.distanceM - base.distanceM, durationS: via.durationS - base.durationS } : null;
     }
 
     function relationLines(place, coords) {
       const lines = [];
       const origin = activeOrigin();
       if (coords) lines.push(distanceLabel(distance(origin, coords)) + ' en línea recta desde la partida');
-      const measured = state.activeRoute?.detours?.[place.id];
+      const route = state.activeRoute;
+      const isDestination = place.id === activeDestination().id;
+      if (coords && route?.geometry?.length > 1 && !isDestination) {
+        const hit = nearRoute(coords, route.geometry);
+        if (hit && hit.offsetM <= 600) {
+          const ahead = hit.alongM - (route.progress?.alongM ?? 0);
+          lines.push('A ' + m(hit.offsetM) + ' del trazado elegido, medido en línea recta');
+          lines.push(ahead < -40 ? 'Ya pasaron su altura en el recorrido' : 'Sobre el recorrido faltan ' + distanceLabel(Math.max(0, ahead)) + ' hasta su altura');
+        }
+      }
+      const measured = route?.detours?.[place.id];
+      const local = measured?.distanceM != null || isDestination ? null : detourTo(coords);
       if (measured?.distanceM != null) {
-        const delta = (value, units) => (value < 0 ? '−' : '+') + units(Math.abs(value));
-        lines.push('Desvío a pie calculado: ' + delta(measured.distanceM, m) + ' · ' + delta(measured.durationS, mins));
-      } else if (coords && state.activeRoute?.geometry?.length > 1 && place.id !== activeDestination().id) {
-        const hit = nearRoute(coords, state.activeRoute.geometry);
-        if (hit && hit.offsetM <= 600) lines.push('A ' + m(hit.offsetM) + ' del trazado elegido (no es el desvío a pie)');
+        lines.push('Desvío a pie calculado: ' + signed(measured.distanceM, m) + ' · ' + signed(measured.durationS, mins));
+      } else if (local) {
+        lines.push('Pasar por acá, por calles: ' + signed(local.distanceM, m) + ' · ' + signed(local.durationS, mins) + ' frente al camino directo (calculado en el teléfono)');
       }
       return lines;
     }
@@ -781,19 +839,22 @@ export function createMapView({ data, walking: initialWalking, state, save, open
         return;
       }
       const coords = mapCoordinates(place, walking?.access);
+      const util = place.util;
       const kind = placeKind(place);
       const isDestination = place.id === activeDestination().id;
       const heading = element('h2', place.title);
       heading.tabIndex = -1;
       const close = iconButton('close', '', closePreview, 'map-preview-close');
       close.setAttribute('aria-label', 'Cerrar vista previa');
-      const eyebrow = element('p', [kindLabels[kind], place.neighborhood, isDestination && 'Destino actual'].filter(Boolean).join(' · '), 'eyebrow');
+      const ordinal = numbered.get(place.id);
+      const eyebrow = element('p', [util ? utilKinds[util] ?? 'Lugar' : kindLabels[kind], place.neighborhood, isDestination && 'Destino actual',
+        ordinal && 'Nº ' + ordinal + ' en el recorrido'].filter(Boolean).join(' · '), 'eyebrow');
       const header = element('div', '', 'map-preview-head');
       const words = element('div');
       words.append(eyebrow, heading);
-      header.append(pinBadge(kind), words, close);
-      const photo = photoFor(place);
-      const summary = usefulSummary(place);
+      header.append(util ? pinBadge('util', utilBadges[util]) : pinBadge(kind), words, close);
+      const photo = util ? null : photoFor(place);
+      const summary = util ? '' : usefulSummary(place);
       const reason = element('div', '', 'map-preview-reason');
       if (photo?.local_path) {
         const image = element('img');
@@ -805,59 +866,94 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       if (summary) reason.append(element('p', summary));
       const facts = element('ul', '', 'map-preview-facts');
       const when = place.date ? [place.date, place.start_times?.join(' y ') || place.start_time].filter(Boolean).join(' · ') : '';
-      const moment = contextNow();
-      const status = moment ? availability(place, moment).label : '';
-      for (const line of [place.address, ...relationLines(place, coords), when, status, observationTime(place),
+      const now = contextNow();
+      const status = !util && now ? availability(place, now).label : '';
+      const { day, minute } = moment();
+      const known = util ? [hoursLine({ kind: util, hours: place.hours }, day, minute), place.note,
+        utils && 'Dato de OpenStreetMap del ' + shortDate(utils.date) + ': puede haber cambiado.'] : [status, observationTime(place)];
+      for (const line of [place.address, ...relationLines(place, coords), when, ...known,
         !coords && 'Sin punto en el mapa: se llega por la dirección.']) {
         if (line) facts.append(element('li', line));
       }
       const actions = element('div', '', 'actions map-preview-actions');
+      const isStop = pendingStops(state).some(stop => stop.id === place.id);
       if (!isDestination) {
-        actions.append(action('Ir', () => {
+        actions.append(action('Ir hasta acá', () => {
           closePreview();
           chooseDestination(place.id);
-          sheet.scrollIntoView({ block: 'nearest' });
-          routeList.querySelector('button')?.focus({ preventScroll: true });
+          sheet.scrollIntoView({ block: 'start' });
+          routeList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
         }, 'button primary'));
-        if (stopIds().includes(place.id)) actions.append(action('Quitar parada', () => removeStop(place.id), 'button'));
-        else if (place.id !== activeOrigin().id) actions.append(action('Agregar parada', () => addStop(place), 'button'));
+        if (isStop) actions.append(action('Quitar parada', () => removeStop(place.id), 'button'));
+        else if (coords && place.id !== activeOrigin().id) actions.append(action('Pasar por acá', () => addStop(place), 'button'));
       }
-      actions.append(action('Descubrir', () => open(place.id), isDestination ? 'button primary' : 'button'));
-      const keep = action(isFavorite(place) ? 'Guardado ✓' : 'Guardar', () => {
-        toggleFavorite(place);
-        drawPreview();
-        preview.querySelector('[data-save]')?.focus({ preventScroll: true });
-      }, 'button');
-      keep.dataset.save = '';
-      keep.setAttribute('aria-pressed', String(isFavorite(place)));
-      actions.append(keep);
+      if (!util) {
+        actions.append(action('Descubrir', () => open(place.id), isDestination ? 'button primary' : 'button'));
+        const keep = action(isFavorite(place) ? 'Guardado ✓' : 'Guardar', () => {
+          toggleFavorite(place);
+          drawPreview();
+          preview.querySelector('[data-save]')?.focus({ preventScroll: true });
+        }, 'button');
+        keep.dataset.save = '';
+        keep.setAttribute('aria-pressed', String(isFavorite(place)));
+        actions.append(keep);
+      }
       preview.replaceChildren(header, reason, facts, actions);
-      if (!isDestination && coords) preview.append(element('p', 'Agregar parada puede consultar a FOSSGIS con la partida, la parada y el destino.', 'muted map-preview-note'));
+      if (!isDestination && coords && !graph?.covers(coords)) preview.append(element('p', 'Fuera del callejero guardado, calcular puede consultar a FOSSGIS con la partida, las paradas y el destino.', 'muted map-preview-note'));
       preview.hidden = false;
       stage.classList.add('previewing');
     }
 
+    function markSelected() {
+      for (const row of nearby.querySelectorAll('[data-place]')) {
+        if (row.dataset.place === memory.selected) row.setAttribute('aria-current', 'true');
+        else row.removeAttribute('aria-current');
+      }
+    }
+
     /* ---------- Paradas ---------- */
     let selectedStops = [];
-    const stopIds = () => [...new Set([...selectedStops, memory.stop].filter(Boolean))];
+    let numbered = new Map();
+    const stopIds = () => [...new Set([...selectedStops, ...pendingStops(state).map(stop => stop.id)])];
+
+    // Las paradas elegidas cambian el camino: se vuelve a calcular y no se pierde ninguna.
+    function replan(message) {
+      memory.replan = true;
+      // Quien estaba caminando con una forma la conserva al cambiar las paradas.
+      memory.shape = liveRoutes.find(route => route.id === selectedRouteId)?.shape ?? 'directo';
+      selectedRouteId = null;
+      delete state.walkingRoute;
+      routingRequest += 1;
+      routing = false;
+      save();
+      update();
+      if (message) routeStatus.textContent = message;
+      if (memory.selected) drawPreview();
+    }
+
+    function addStop(place) {
+      const coords = mapCoordinates(place, walking?.access);
+      if (!coords) return;
+      const result = pushStop(state, { id: place.id, title: place.title, ...coords },
+        { ends: [activeOrigin(), mapCoordinates(activeDestination(), walking?.access)] });
+      closePreview();
+      sheet.scrollIntoView({ block: 'start' });
+      if (result === 'lleno') {
+        routeStatus.textContent = 'Ya hay seis paradas pendientes. Quiten o marquen una para sumar otra.';
+        return;
+      }
+      replan('Parada agregada: ' + place.title + '.');
+    }
 
     function removeStop(id) {
-      if (memory.stop === id) memory.stop = null;
-      if (selectedStops.includes(id)) {
-        selectedRouteId = routeRequestOptions?.find(option => !option.stop_ids.length)?.id
-          ?? liveRoutes.find(option => !option.stop_ids.length)?.id ?? null;
-        if (selectedRouteId && !selectedRouteId.startsWith('live.')) state.walkingRoute = selectedRouteId;
-        else delete state.walkingRoute;
-        save();
-      }
-      routeStatus.textContent = 'Parada quitada.';
-      update();
-      if (memory.selected) drawPreview();
+      const intrinsic = selectedStops.includes(id) && !pendingStops(state).some(stop => stop.id === id);
+      dropStop(state, id);
+      if (intrinsic) selectedStops = selectedStops.filter(item => item !== id);
+      replan('Parada quitada.');
     }
 
     function pickRoute(id, live) {
       selectedRouteId = id;
-      memory.stop = null;
       if (!live) {
         state.walkingRoute = id;
         save();
@@ -867,54 +963,123 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       if (session) session.selected = id;
     }
 
-    async function addStop(place) {
-      const options = [...(routeRequestOptions || []), ...liveRoutes];
-      const known = options.find(option => option.stop_ids.length === 1 && placeFor(option.stop_ids[0])?.id === place.id);
-      closePreview();
-      sheet.scrollIntoView({ block: 'nearest' });
-      if (known) {
-        pickRoute(known.id, known.live);
-        routeStatus.textContent = 'Parada agregada: ' + place.title + '.';
-        update();
-        return;
-      }
-      const origin = { ...activeOrigin() };
-      const destinationId = activeDestination().id;
-      const destination = mapCoordinates(activeDestination(), walking?.access);
-      const stop = mapCoordinates(place, walking?.access);
-      const fallback = message => {
-        memory.stop = place.id;
-        update({ keepView: true });
-        routeStatus.textContent = message;
+    function remember_(routes, selected) {
+      routeSessions.set(state, { destinationId: activeDestination().id, routes, detours: measuredDetours, selected });
+    }
+
+    function themePoints() {
+      if (!theme) return null;
+      if (theme === 'utiles') return (utils?.items ?? []).filter(item => ['super', 'kiosco', 'panaderia', 'almacen'].includes(item.kind));
+      return themeEntries().map(entry => entry.coords);
+    }
+
+    function localRoute(path, title, extra = {}) {
+      return {
+        id: 'live.' + (++liveSequence) + '.local', origin_id: activeOrigin().id ?? null, title, live: true, local: true,
+        stop_ids: pendingStops(state).map(stop => stop.id), distance_m: path.distanceM, duration_seconds: path.durationS,
+        geometry: path.line, edges: path.edges, ...extra,
       };
-      if (!destination || !stop || !navigator.onLine || routing || performance.now() - lastNetworkRequest < walkingRequestInterval) {
-        fallback('Parada sumada a Google Maps: ' + place.title + '. El trazado del paseo no la incluye todavía.');
+    }
+
+    function shapedRoute(shape, origin = activeOrigin(), seed = null) {
+      const destination = mapCoordinates(activeDestination(), walking?.access);
+      if (!graph || !destination) return null;
+      const points = [origin, ...pendingStops(state), destination];
+      const attract = themePoints();
+      const previous = liveRoutes.filter(route => route.edges);
+      const path = shape === 'deriva' && seed === null
+        ? drift(graph, points, { budget, attract, previous, seed: (memory.drifts.at(-1) ?? Math.floor(Math.random() * 9000)) + 1 })
+        : planWalk(graph, points, { shape, budget, attract, seed: seed ?? 1 });
+      if (!path) return null;
+      if (shape === 'deriva' && seed === null) memory.drifts.push(path.seed);
+      const name = shapes.find(([id]) => id === shape)[1];
+      const title = shape === 'directo'
+        ? (pendingStops(state).length ? 'Con sus paradas' : theme ? 'Hacia la temática' : 'Directa por calles')
+        : name + (shape === 'deriva' ? ' ' + memory.drifts.length : '');
+      return localRoute(path, title, { shape, info: { turns: path.turns, streets: path.streetCount, shared: path.shared, extraM: path.extraM, extraS: path.extraS, within: path.within } });
+    }
+
+    function chooseShape(shape) {
+      if (!graph) {
+        routeStatus.textContent = 'El callejero guardado todavía no está disponible.';
         return;
       }
-      lastNetworkRequest = performance.now();
-      const request = ++routingRequest;
-      routing = true;
-      online.disabled = compare.disabled = true;
-      routeStatus.textContent = 'Calculando el camino con la parada…';
-      try {
-        const [via] = await fetchWalkingOptions([origin, stop, destination], false);
-        if (!isCurrent() || request !== routingRequest) return;
-        routing = false;
-        const route = {
-          id: 'live.' + (++liveSequence) + '.stop', origin_id: origin.id ?? null, title: 'Con parada: ' + place.title,
-          live: true, stop_ids: [place.id], distance_m: via.distanceM, duration_seconds: via.durationS, geometry: via.geometry,
-        };
-        liveRoutes = [...liveRoutes.filter(option => !option.stop_ids.length), route];
-        selectedRouteId = route.id;
-        memory.stop = null;
-        routeSessions.set(state, { destinationId, routes: liveRoutes, detours: measuredDetours, selected: route.id });
-        routeStatus.textContent = 'Parada agregada: ' + place.title + '.';
-        update();
-      } catch {
-        if (!isCurrent() || request !== routingRequest) return;
-        routing = false;
-        fallback('La red peatonal no respondió. ' + place.title + ' queda como parada en Google Maps.');
+      const route = shapedRoute(shape);
+      if (!route) {
+        routeStatus.textContent = 'Las formas de caminar funcionan dentro del callejero guardado (entre Once y Palermo). Acá pueden consultar la ruta en línea o abrir Google Maps.';
+        return;
       }
+      const direct = planWalk(graph, [activeOrigin(), ...pendingStops(state), mapCoordinates(activeDestination(), walking?.access)]);
+      if (direct && sameWalk(route, direct)) {
+        routeStatus.textContent = 'En este tramo y con ese tiempo, el patrón da casi el mismo camino que el directo. Prueben otra forma o más tiempo.';
+        return;
+      }
+      const same = liveRoutes.find(other => other.edges && sameWalk(route, other));
+      const chosen = same ?? route;
+      if (!same) {
+        const local = liveRoutes.filter(other => other.shape && other.shape !== 'directo' && (shape === 'deriva' || other.shape !== shape));
+        liveRoutes = [...liveRoutes.filter(other => !other.shape || other.shape === 'directo'), ...local.slice(-2), route];
+      }
+      selectedRouteId = chosen.id;
+      remember_(liveRoutes, chosen.id);
+      record('seleccionar', 'forma.' + shape);
+      closePreview();
+      update();
+      routeStatus.textContent = chosen.info?.within === false
+        ? 'Con este patrón el camino suma ' + mins(chosen.info.extraS) + ', más de lo elegido.'
+        : chosen.title + ': recorrido generado sobre las calles guardadas.';
+      forms.querySelector(`[data-shape="${shape}"]`)?.focus({ preventScroll: true });
+    }
+
+    // Nada cambia solo: estas rutas se calculan cuando las piden.
+    function fromHere(mode) {
+      const origin = activeOrigin();
+      const destination = mapCoordinates(activeDestination(), walking?.access);
+      let route = null;
+      if (graph && destination && mode === 'retomar') {
+        const line = state.activeRoute?.geometry ?? [];
+        let walked = 0;
+        let best = null;
+        line.forEach((vertex, index) => {
+          if (index) walked += distance(line[index - 1], vertex);
+          if (walked < (state.activeRoute.progress?.alongM ?? 0)) return;
+          const gap = distance(origin, vertex);
+          if (!best || gap < best.gap) best = { gap, index, vertex };
+        });
+        const back = best && planWalk(graph, [origin, best.vertex]);
+        if (back) {
+          const rest = line.slice(best.index);
+          const total = back.distanceM + lineLength(rest);
+          route = localRoute({ distanceM: total, durationS: total / walkSpeed, line: [...back.line, ...rest.slice(1)] }, 'Retomando el recorrido');
+        }
+      } else if (graph && destination) {
+        route = shapedRoute(mode, origin);
+        if (route) route.title = mode === 'directo' ? 'Al destino desde acá' : 'Otro camino desde acá';
+      }
+      if (!route) {
+        routeStatus.textContent = 'Desde acá no alcanza el callejero guardado. Pueden consultar la ruta en línea o abrir Google Maps.';
+        return;
+      }
+      liveRoutes = [...liveRoutes.filter(other => other.id === selectedRouteId), route];
+      selectedRouteId = route.id;
+      remember_(liveRoutes, route.id);
+      update();
+      routeStatus.textContent = route.title + ': listo. El anterior sigue entre las alternativas.';
+      routeList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+
+    function endWalk() {
+      resetRoutes();
+      state.stops = [];
+      delete state.progress;
+      memory.need = '';
+      save();
+      update();
+      // El camino que se vuelve a dibujar no queda guardado hasta que elijan algo.
+      delete state.walk;
+      save();
+      end.hidden = true;
+      routeStatus.textContent = 'Paradas y recorrido guardado borrados.';
     }
 
     /* ---------- Estado de recorrido ---------- */
@@ -926,7 +1091,11 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       liveRoutes = [];
       measuredDetours = Object.create(null);
       routeSessions.delete(state);
-      memory.stop = null;
+      delete state.walk;
+      delete state.progress;
+      memory.replan = pendingStops(state).length > 0;
+      memory.drifts = [];
+      memory.shape = null;
       detourStatus.textContent = '';
       routeStatus.textContent = '';
       routeRequestOptions = null;
@@ -988,8 +1157,16 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       routeLayer.clearLayers();
       anchorLayer.clearLayers();
       const drawn = [];
-      for (const line of alternatives) {
-        leaflet.polyline(line.map(toLeaflet), { className: 'ofdm-route-alt', weight: 3, interactive: false }).addTo(routeLayer);
+      for (const option of alternatives) {
+        const path = lineOf(option).map(toLeaflet);
+        leaflet.polyline(path, { className: 'ofdm-route-alt', weight: 3, interactive: false }).addTo(routeLayer);
+        // Una franja ancha e invisible permite elegir el camino tocándolo.
+        const touch = leaflet.polyline(path, { className: 'ofdm-route-hit', weight: 22, opacity: 0, bubblingMouseEvents: false }).addTo(routeLayer);
+        touch.on('click', () => {
+          if (picking) return;
+          chooseRoute(option);
+        });
+        touch.getElement()?.setAttribute('data-route', option.id);
       }
       if (geometry?.length > 1) {
         leaflet.polyline(geometry.map(toLeaflet), { className: 'ofdm-route-line', weight: 6, interactive: false }).addTo(routeLayer);
@@ -1030,20 +1207,29 @@ export function createMapView({ data, walking: initialWalking, state, save, open
           if (pixel.x < 4 || pixel.y < 4 || pixel.x > size.x - 4 || pixel.y > size.y - 4) continue;
           const selected = entry.place.id === memory.selected;
           if (!selected && (hidden(pixel) || anchored.some(other => pixel.distanceTo(other) < 34))) continue;
-          const group = clusters.find(cluster => cluster.pixel.distanceTo(pixel) < 44);
+          // Los comercios forman su propia capa: no se agrupan con los hallazgos.
+          const group = clusters.find(cluster => Boolean(cluster.entries[0].place.util) === Boolean(entry.place.util)
+            && cluster.pixel.distanceTo(pixel) < (entry.number ? 30 : 44));
           if (group) group.entries.push(entry);
           else clusters.push({ pixel, entries: [entry] });
         }
         for (const { entries } of clusters) {
           const [first] = entries;
           if (entries.length === 1 || first.place.id === memory.selected) {
-            const badge = pinBadge(placeKind(first.place));
-            if (first.offset != null) badge.classList.add('on-route');
+            const util = first.place.util;
+            const badge = util ? pinBadge('util', utilBadges[util]) : pinBadge(placeKind(first.place));
+            if (first.number) {
+              badge.classList.add('on-route');
+              badge.append(element('b', String(first.number), 'pin-number'));
+            }
             if (first.place.id === memory.selected) badge.classList.add('selected');
-            marker(first.coords, `${first.place.title} · ${kindLabels[placeKind(first.place)]}`, badge, 36, first.place.id, pinLayer);
+            // El nombre accesible empieza por lo que el marcador muestra escrito.
+            const written = badge.textContent ? badge.textContent + ' · ' : '';
+            marker(first.coords, `${written}${first.place.title} · ${util ? utilKinds[util] : kindLabels[placeKind(first.place)]}`, badge, 36, first.place.id, pinLayer);
           } else {
             const badge = pinBadge('cluster', String(entries.length));
-            if (entries.some(entry => entry.offset != null)) badge.classList.add('on-route');
+            if (first.place.util) badge.classList.add('pin-util');
+            if (entries.some(entry => entry.number)) badge.classList.add('on-route');
             const pin = leaflet.marker(toLeaflet(first.coords), {
               icon: leaflet.divIcon({ className: 'map-pin-wrapper', html: badge, iconSize: [38, 38] }),
               title: `${entries.length} puntos juntos`, zIndexOffset: 300,
@@ -1100,6 +1286,11 @@ export function createMapView({ data, walking: initialWalking, state, save, open
 
     function publishRoute(route, options, destinationId) {
       if (state.activeRoute?.id === route?.id && state.activeRoute?.destinationId === destinationId) return;
+      if (route?.live) {
+        const { edges, ...plain } = route;
+        const unremembered = activeOrigin().kind === 'gps' && !tracking?.snapshot().remember;
+        keepWalk(state, plain, destinationId, { trimStart: unremembered ? 200 : 0 });
+      } else if (route) delete state.walk;
       if (route) {
         const snapshot = routeContext(route, options, destinationId);
         for (const [id, measurement] of Object.entries(snapshot.detours)) {
@@ -1113,42 +1304,156 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       } else {
         return;
       }
+      advance(state);
+      save();
       onContextChange('route');
     }
 
     const lineOf = option => option.live ? option.geometry
       : option.geometry.coordinates.map(([x, y]) => point(y, x));
 
-    const curiosities = publicPoints.filter(place => !place.date && matchesKind(place, 'curiosidades') || !place.date && ['arte', 'arquitectura'].includes(placeKind(place)))
+    const located = publicPoints.filter(place => !place.date && place.id !== plaza.id)
       .map(place => ({ place, coords: mapCoordinates(place) })).filter(entry => entry.coords);
-    const countNear = line => curiosities.filter(({ coords }) => nearRoute(coords, line)?.offsetM <= 150).length;
+    // Lo que se cuenta en cada camino depende de la temática o, si no hay, de la categoría visible.
+    function themeEntries() {
+      const kinds = theme === 'fotografia' ? ['arte', 'arquitectura', 'curiosidades'] : theme && theme !== 'utiles' ? [theme] : [category];
+      return located.filter(({ place }) => kinds.some(kind => matchesKind(place, kind)));
+    }
+
+    function chooseRoute(option) {
+      pickRoute(option.id, option.live);
+      routeStatus.textContent = '';
+      // Elegir un recorrido es querer verlo: la ficha rápida deja de taparlo.
+      closePreview();
+      update();
+      routeList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+
+    // Rótulos que explican en qué se destaca una alternativa generada frente a las demás.
+    function shapeNotes(option) {
+      const generated = liveRoutes.filter(route => route.info);
+      if (generated.length < 2 || option.shape === 'directo') return '';
+      const best = (value, pick) => generated.every(other => other === option || pick(value(option), value(other)));
+      const tags = [];
+      if (best(route => route.info.turns, (a, b) => a > b)) tags.push('La que más dobla');
+      if (best(route => route.info.shared, (a, b) => a < b)) tags.push('La que más se aparta');
+      return tags.join(' · ');
+    }
 
     function routeCard(option, selected, baseline) {
       const stopTitles = option.stop_ids.map(id => placeFor(id)?.title).filter(Boolean);
       const name = option.live ? option.title : (stopTitles.length ? 'Vía ' + stopTitles.join(' y ') : 'Directa guardada');
-      const button = action('', () => {
-        pickRoute(option.id, option.live);
-        routeStatus.textContent = '';
-        // Elegir un recorrido es querer verlo: la ficha rápida deja de taparlo.
-        closePreview();
-        update();
-        routeList.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
-      }, 'ofdm-route-option');
-      button.setAttribute('aria-pressed', String(option === selected));
+      const button = action('', () => chooseRoute(option), 'ofdm-route-option');
+      button.dataset.route = option.id;
+      button.setAttribute('aria-pressed', String(option.id === selected?.id));
       button.append(element('strong', name), ' ', element('span', km(option.distance_m) + ' · ' + mins(option.duration_seconds), 'route-measure'));
       const notes = [];
-      if (baseline && option !== baseline) {
-        const deltaM = option.distance_m - baseline.distance_m;
-        const deltaS = option.duration_seconds - baseline.duration_seconds;
+      // Los caminos generados se comparan contra el directo del mismo callejero, no contra otra fuente.
+      const generated = option.info && option.shape !== 'directo';
+      if (generated || baseline && option !== baseline && !option.local) {
+        const deltaM = generated ? option.info.extraM : option.distance_m - baseline.distance_m;
+        const deltaS = generated ? option.info.extraS : option.duration_seconds - baseline.duration_seconds;
         const change = [];
-        if (Math.abs(deltaM) >= 1) change.push((deltaM < 0 ? '−' : '+') + m(Math.abs(deltaM)));
-        if (Math.abs(deltaS) >= 30) change.push((deltaS < 0 ? '−' : '+') + mins(Math.abs(deltaS)));
-        if (change.length) notes.push(change.join(' · ') + ' vs. directa');
+        if (Math.abs(deltaM) >= 10) change.push(signed(deltaM, m));
+        if (Math.abs(deltaS) >= 30) change.push(signed(deltaS, mins));
+        notes.push((change.join(' · ') || 'Casi igual') + ' vs. directa');
       }
-      const near = countNear(lineOf(option));
-      if (near) notes.push(near + (near === 1 ? ' mirada' : ' miradas') + ' al paso');
-      if (notes.length) button.append(' ', element('span', notes.join(' · '), 'route-notes'));
+      if (option.info) {
+        const kinds = shapeNotes(option);
+        if (kinds) notes.push(kinds);
+        notes.push(option.info.turns + (option.info.turns === 1 ? ' doblada' : ' dobladas') + ' · ' + option.info.streets + ' calles');
+        if (option.shape !== 'directo') notes.push(Math.round(option.info.shared * 100) + ' % igual a la directa');
+        if (!option.info.within) notes.push('Supera el tiempo elegido');
+      }
+      const found = sequence(lineOf(option), themeEntries(), { skip: new Set([activeDestination().id, activeOrigin().id]) });
+      if (found.length) {
+        notes.push(found.length + (found.length === 1 ? ' lugar' : ' lugares') + ' al paso: '
+          + found.slice(0, 2).map(item => item.place.title).join(', ') + (found.length > 2 ? '…' : ''));
+      }
+      for (const note of notes) button.append(' ', element('span', note, 'route-notes'));
       return button;
+    }
+
+    function ensureRoute(origin, destinationCoords, options) {
+      if (!graph || !destinationCoords || distance(origin, destinationCoords) < 15) return;
+      if (!memory.replan && (options.length || liveRoutes.length)) return;
+      // Los caminos calculados para otras paradas dejan de servir.
+      if (memory.replan) liveRoutes = [];
+      memory.replan = false;
+      if (!pendingStops(state).length && !theme && options.length && (memory.shape ?? 'directo') === 'directo') return;
+      const shape = memory.shape ?? 'directo';
+      const route = shapedRoute(shape, origin, shape === 'deriva' ? memory.drifts.at(-1) ?? null : null);
+      memory.shape = null;
+      if (!route) return;
+      liveRoutes = [...liveRoutes, route];
+      selectedRouteId = route.id;
+      remember_(liveRoutes, route.id);
+    }
+
+    function drawPanels(destination) {
+      const route = state.activeRoute;
+      const deviation = deviationPanel(route?.progress, {
+        moving: Boolean(tracking) && !tracking.snapshot().enabled && activeOrigin().kind !== 'manual' && Boolean(state.walk),
+        quiet: route?.progress?.quiet,
+        onQuiet: value => {
+          if (state.progress) state.progress.quiet = value;
+          if (route?.progress) route.progress.quiet = value;
+          drawPanels(destination);
+        },
+        onResume: () => fromHere('retomar'), onDirect: () => fromHere('directo'), onOther: () => fromHere('deriva'), onLocate: toggleFollow,
+      });
+      away.replaceChildren(...[deviation].filter(Boolean));
+      const current = liveRoutes.find(option => option.id === selectedRouteId)?.shape;
+      const goal = mapCoordinates(destination, walking?.access);
+      // Fuera del callejero guardado no se ofrecen formas que no se podrían calcular.
+      forms.replaceChildren(...[goal && (!graph || graph.covers(goal) && graph.covers(activeOrigin())) && formsPanel({
+        theme, budget, current, driftSeen: memory.drifts.length > 0, open: memory.adjust, onShape: chooseShape,
+        onOpen: value => { memory.adjust = value; },
+        onTheme: value => {
+          theme = state.walkTheme = value;
+          routeRequestOptions = null;
+          const apply = () => replan(value ? 'El camino se orienta hacia esa temática.' : '');
+          if (value === 'utiles' && !utils) loadUseful(apply);
+          else apply();
+        },
+        onBudget: value => { budget = state.walkBudget = value; save(); },
+      })].filter(Boolean));
+      const intrinsic = selectedStops.filter(id => !pendingStops(state).some(stop => stop.id === id)).map(id => placeFor(id)?.title).filter(Boolean);
+      stopsBox.replaceChildren(...[stopsPanel(readStops(state), {
+        extraTitles: intrinsic,
+        onMove: (id, direction) => { if (moveStop(state, id, direction)) replan('Cambiaron el orden de las paradas.'); },
+        onMark: (id, status) => { markStop(state, id, status); replan(status === 'visitada' ? 'Parada visitada. El camino sigue con las pendientes.' : 'Parada omitida.'); },
+        onRemove: removeStop,
+        onAdd: id => { markStop(state, id, 'pendiente'); replan('Parada sumada otra vez.'); },
+      })].filter(Boolean));
+      const results = memory.need && utils ? findUtils(utils.items, memory.need, {
+        line: route?.geometry, alongM: route?.progress?.alongM ?? 0, location: activeOrigin(), ...moment(),
+      }) : [];
+      needsBox.replaceChildren(needsPanel(memory.need, results, {
+        moment: moment(), date: utils && shortDate(utils.date), loading: !utils, along: Boolean(route),
+        onPick: id => selectPlace(id, { pan: true, focus: true }),
+        onNeed: value => {
+          memory.need = value;
+          if (value && !utils) loadUseful();
+          closePreview();
+          update({ keepView: true });
+          needsBox.querySelector(`[data-need="${value || ''}"]`)?.focus({ preventScroll: true });
+        },
+      }));
+      end.hidden = !state.walk && !readStops(state).length;
+      return results;
+    }
+
+    function loadUseful(then) {
+      layer(utilsFile, raw => ({ date: raw.date, items: loadUtils(raw) })).then(result => {
+        utils = result;
+        for (const item of result.items) registerUtil(item);
+        if (!isCurrent()) return;
+        if (then) then();
+        else update({ keepView: true });
+      }).catch(() => {
+        if (isCurrent()) routeStatus.textContent = 'La capa de comercios no está disponible en esta copia.';
+      });
     }
 
     function update({ movement = false, keepView = false } = {}) {
@@ -1160,15 +1465,17 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       const from = origin.kind === 'public' ? origin.id
         : origin.kind === 'gps' && previousRoute?.destinationId === destination.id ? previousRoute.originId : null;
       if (!routeRequestOptions) {
-        routeRequestOptions = activeRouteOptions(walking?.routes || [], from, destination.id, profile);
+        routeRequestOptions = activeRouteOptions(walking?.routes || [], from, destination.id, themeProfiles[theme] ?? 'directo');
       }
       const options = routeRequestOptions;
       const direct = options.find(option => !option.stop_ids.length);
+      if (!movement && walking) ensureRoute(origin, destinationCoords, options);
       const allOptions = [...options, ...liveRoutes];
       const selected = allOptions.find(option => option.id === selectedRouteId) || allOptions[0];
       selectedStops = (selected?.stop_ids || []).map(id => placeFor(id)?.id).filter(Boolean);
       const stops = stopIds().map(placeFor).filter(Boolean);
       publishRoute(selected, options, destination.id);
+      advance(state);
       const geometry = state.activeRoute?.geometry;
 
       const routeDestination = destination.id === garden.id
@@ -1178,74 +1485,102 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       destinationSummary.textContent = [destination.title, routeDestination, destination.neighborhood, destination.date].filter(Boolean).join(' · ');
       saveDestination.textContent = isFavorite(destination) ? 'Guardado ✓' : 'Guardar';
       saveDestination.setAttribute('aria-pressed', String(isFavorite(destination)));
-      maps.href = walkingDirections(origin, destination, stops, walking?.access);
-      routeExplanation.textContent = options.length
-        ? 'Distancia y tiempo estimados de caminata. Sumá el tiempo de cada parada.'
-        : 'Las rutas guardadas conectan Plaza Primero de Mayo con la entrada del Jardín Botánico.';
-      if (options.length && profile === 'libros') {
-        routeExplanation.textContent = 'Todavía no hay un desvío de librerías verificado para este tramo. Podés comparar las rutas guardadas.';
-      }
+      maps.href = walkingDirections(origin, destination, stops.slice(0, mapsStops), walking?.access);
+      routeExplanation.textContent = 'Las distancias y los tiempos son estimaciones de caminata. Sumá el tiempo de cada parada. Los recorridos generados usan calles de OpenStreetMap, sin comprobar veredas, obras ni semáforos.';
       routeEmpty.textContent = allOptions.length ? ''
-        : destinationCoords ? 'Sin trazado guardado para este tramo. Podés consultarlo en línea o abrir Google Maps.'
+        : destinationCoords ? (graph ? 'Este tramo sale del callejero guardado. Consulten la ruta en línea o abran Google Maps.' : 'Preparando el recorrido…')
           : 'Este destino todavía no tiene punto en el mapa. Google Maps lo busca por la dirección.';
       routeEmpty.hidden = Boolean(allOptions.length);
       if (!movement) {
-        routeList.replaceChildren(...allOptions.map(option => routeCard(option, selected, option.live ? (direct ?? liveRoutes.find(route => !route.stop_ids.length)) : direct)));
+        const online_ = liveRoutes.find(route => !route.stop_ids.length && !route.local);
+        routeList.replaceChildren(...allOptions.map(option => routeCard(option, selected, option.live ? direct ?? online_ : direct)));
         const pressed = routeList.querySelector('[aria-pressed="true"]');
         if (pressed) routeList.scrollLeft = Math.max(0, pressed.offsetLeft - routeList.offsetLeft - 8);
       }
-      extraStop.replaceChildren(...stops.map(stop => {
-        const chip = action('Quitar parada: ' + stop.title, () => removeStop(stop.id), 'chip');
-        return chip;
-      }));
-      extraStop.hidden = !stops.length;
       online.disabled = routing || !destinationCoords || distance(origin, destinationCoords) < 15;
       online.hidden = !destinationCoords;
       online.classList.toggle('primary', !allOptions.length && Boolean(destinationCoords));
       maps.classList.toggle('primary', Boolean(allOptions.length) || !destinationCoords);
-      onlineHint.textContent = destinationCoords ? 'FOSSGIS recibe y registra las coordenadas de partida y destino al consultar.'
-        : 'Google Maps recibe la dirección del destino.';
+      const generated = selected?.local ? 'Google Maps calcula su propio camino: recibe partida, destino y paradas, no este trazado. ' : '';
+      onlineHint.textContent = generated + (destinationCoords ? 'FOSSGIS recibe y registra las coordenadas de partida, paradas y destino al consultar.'
+        : 'Google Maps recibe la dirección del destino.');
 
       const onRoute = geometry?.length > 1;
-      const progress = onRoute ? nearRoute(origin, geometry) : null;
-      const passed = progress?.offsetM < 300 ? progress.alongM : 0;
+      const progress = state.activeRoute?.progress;
+      const passed = progress?.alongM ?? 0;
       const stopSet = new Set(stops.map(stop => stop.id));
       tripOrigin.replaceChildren(pinBadge(origin.kind === 'gps' ? 'gps' : 'origin', origin.kind === 'gps' ? '' : 'A'), element('span', 'Cambiar partida: ', 'sr-only'), element('span', origin.label));
       tripEnd.replaceChildren(pinBadge('destination', 'B'), element('span', 'Cambiar destino: ', 'sr-only'), element('span', destination.title));
       for (const chip of chipButtons) chip.setAttribute('aria-pressed', String(chip.dataset.kind === category));
-      const pins = publicPoints.flatMap(place => {
+      const useful = drawPanels(destination);
+      const skip = new Set([destination.id, origin.id, ...stopSet]);
+      const found = onRoute ? sequence(geometry, [
+        ...themeEntries().filter(entry => !skip.has(entry.place.id)),
+        ...stops.flatMap(place => { const coords = mapCoordinates(place, walking?.access); return coords ? [{ place, coords, stop: true }] : []; }),
+      ], { alongM: passed }) : [];
+      numbered = new Map(found.map(item => [item.place.id, item.number]));
+      const usefulIds = new Set(useful.map(entry => entry.item.id));
+      const shown = [...publicPoints, ...useful.map(entry => placeFor(entry.item.id))];
+      if (memory.selected && placeFor(memory.selected)?.util && !usefulIds.has(memory.selected)) shown.push(placeFor(memory.selected));
+      const pins = shown.flatMap(place => {
         const coords = mapCoordinates(place, walking?.access);
         if (!coords || place.id === destination.id || place.id === origin.id || place.id === plaza.id || stopSet.has(place.id)) return [];
-        if (!matchesKind(place, category) && place.id !== memory.selected) return [];
-        const projected = onRoute ? nearRoute(coords, geometry) : null;
-        const offset = projected?.alongM >= passed - 100 && projected.offsetM <= 230 ? projected.offsetM : null;
-        return [{ place, coords, offset, separation: distance(origin, coords) }];
-      }).sort((a, b) => (a.offset ?? Infinity) - (b.offset ?? Infinity) || a.separation - b.separation);
-      if (!movement || !pointsList.contains(document.activeElement)) {
-        const discoveries = pins.some(pin => pin.offset != null);
-        listTitle.textContent = discoveries ? 'Descubrimientos cerca del recorrido' : 'Puntos en el entorno';
-        listExplanation.textContent = discoveries ? 'Distancia al trazado para los puntos de paso y en línea recta para los demás.' : 'Distancias en línea recta desde el punto de partida.';
-        pointsList.replaceChildren(...pins.slice(0, memory.moreNearby ? 20 : 5).map(({ place, separation, offset }) => {
-          const row = element('li');
-          const button = action('', () => selectPlace(place.id, { pan: true, focus: true }), 'map-point-row');
-          const words = element('span', '', 'map-result-text');
-          words.append(element('strong', place.title), ' ', element('span', offset != null ? 'a ' + m(offset) + ' del trazado' : distanceLabel(separation) + ' en línea recta'));
-          button.append(pinBadge(placeKind(place)), words);
-          row.append(button);
-          return row;
-        }));
-        if (!pins.length) pointsList.append(element('li', 'Todavía no hay puntos cartográficos en esta categoría.'));
-        moreNearby.hidden = pins.length <= 5;
-        moreNearby.textContent = memory.moreNearby ? 'Ver menos' : 'Ver más puntos';
+        if (!place.util && !matchesKind(place, category) && !numbered.has(place.id) && place.id !== memory.selected) return [];
+        return [{ place, coords, number: numbered.get(place.id) ?? (usefulIds.has(place.id) ? 0 : null), separation: distance(origin, coords) }];
+      }).sort((a, b) => (a.number || (a.number === 0 ? -1 : 999)) - (b.number || (b.number === 0 ? -1 : 999)) || a.separation - b.separation);
+      if (!movement || !nearby.contains(document.activeElement)) {
+        drawList(found, pins, destination);
       }
       if (!movement) refreshDetourCandidates(origin, destination, geometry);
-      const alternatives = movement ? [] : allOptions.filter(option => option !== selected).map(lineOf);
+      const alternatives = allOptions.filter(option => option.id !== selected?.id);
       showMap(origin, destination, geometry, pins, stops, alternatives, !movement && !keepView);
       if (movement && centerOnNextFix && origin.kind === 'gps') {
         centerOnNextFix = false;
         activeMap?.setView(toLeaflet(origin), 16, { animate: false });
       }
       if (memory.selected && !preview.contains(document.activeElement)) drawPreview();
+    }
+
+    function drawList(found, pins, destination) {
+      const route = state.activeRoute;
+      const badge = entry => pinBadge(entry.stop ? 'stop' : placeKind(entry.place));
+      const kind = place => place.util ? utilKinds[place.util] : kindLabels[placeKind(place)];
+      const paceM = route?.durationS > 0 ? route.distanceM / (route.durationS / 60) : walkSpeed * 60;
+      const rows = entries => sequenceRows(entries, { selected: memory.selected, paceM, badge, kind, onPick: id => selectPlace(id, { pan: true, focus: true }) });
+      if (route?.geometry?.length > 1) {
+        const ahead = found.filter(item => !item.passed);
+        const behind = found.filter(item => item.passed);
+        const left = Math.max(0, lineLength(route.geometry) - (route.progress?.alongM ?? 0));
+        listTitle.textContent = 'En el camino, en orden';
+        listExplanation.textContent = 'La distancia “de recorrido” se mide sobre el trazado; “del trazado” es la separación en línea recta, no un desvío a pie. El orden orienta: no hay que verlo todo.';
+        pointsList.replaceChildren(...rows(ahead.slice(0, memory.moreNearby ? 30 : 5)));
+        if (!ahead.length) pointsList.append(element('li', 'No hay lugares cargados junto a lo que queda de este camino.'));
+        const finish = element('li', 'Destino: ' + destination.title + ' · faltan ' + distanceLabel(left) + ' de recorrido · unos ' + Math.max(1, Math.round(left / paceM)) + ' min', 'walk-finish');
+        pointsList.append(finish);
+        moreNearby.hidden = ahead.length <= 5;
+        moreNearby.textContent = memory.moreNearby ? 'Ver menos' : 'Ver los ' + ahead.length + ' lugares';
+        passedBox.hidden = !behind.length;
+        passedTitle.textContent = 'Ya quedaron atrás (' + behind.length + ')';
+        passedList.replaceChildren(...rows(behind));
+        return;
+      }
+      passedBox.hidden = true;
+      const near = pins.filter(pin => !pin.place.util);
+      listTitle.textContent = 'Puntos en el entorno';
+      listExplanation.textContent = 'Distancias en línea recta desde el punto de partida.';
+      pointsList.replaceChildren(...near.slice(0, memory.moreNearby ? 20 : 5).map(({ place, separation }) => {
+        const row = element('li');
+        const button = action('', () => selectPlace(place.id, { pan: true, focus: true }), 'map-point-row');
+        button.dataset.place = place.id;
+        const words = element('span', '', 'map-result-text');
+        words.append(element('strong', place.title), ' ', element('span', distanceLabel(separation) + ' en línea recta'));
+        button.append(pinBadge(placeKind(place)), words);
+        row.append(button);
+        return row;
+      }));
+      if (!near.length) pointsList.append(element('li', 'Todavía no hay puntos cartográficos en esta categoría.'));
+      moreNearby.hidden = near.length <= 5;
+      moreNearby.textContent = memory.moreNearby ? 'Ver menos' : 'Ver más puntos';
     }
 
     function refreshDetourCandidates(origin, destination, geometry) {
@@ -1336,33 +1671,36 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       online.disabled = compare.disabled = true;
       routeStatus.textContent = 'Consultando la red peatonal…';
       try {
-        const found = await fetchWalkingChoices(requestOrigin, destination);
+        const via = pendingStops(state);
+        const found = via.length
+          ? await fetchWalkingOptions([requestOrigin, ...via, destination], false)
+          : await fetchWalkingChoices(requestOrigin, destination);
         if (!isCurrent() || request !== routingRequest) return;
         routing = false;
         const sequence = ++liveSequence;
-        liveRoutes = found.map((result, index) => ({
+        const online_ = found.map((result, index) => ({
           id: 'live.' + sequence + '.' + index,
           origin_id: requestOrigin.id ?? null,
           title: index > 0 ? 'Alternativa en línea ' + index : 'Directa en línea',
           live: true,
-          stop_ids: [],
+          stop_ids: via.map(stop => stop.id),
           distance_m: result.distanceM,
           duration_seconds: result.durationS,
           geometry: result.geometry,
         }));
-        selectedRouteId = liveRoutes[0].id;
-        memory.stop = null;
+        liveRoutes = [...liveRoutes.filter(route => route.local), ...online_];
+        selectedRouteId = online_[0].id;
         routeSessions.set(state, { destinationId, routes: liveRoutes, detours: measuredDetours, selected: selectedRouteId });
         update();
-        routeStatus.textContent = liveRoutes.length > 1
-          ? 'El servicio devolvió ' + liveRoutes.length + ' recorridos a pie.'
+        routeStatus.textContent = online_.length > 1
+          ? 'El servicio devolvió ' + online_.length + ' recorridos a pie.'
           : 'El servicio devolvió un recorrido directo.';
       } catch {
         if (!isCurrent() || request !== routingRequest) return;
         routing = false;
         update({ keepView: true });
-        routeStatus.textContent = routeRequestOptions?.length
-          ? 'El servicio no respondió. Podés usar las rutas guardadas o abrir Google Maps.'
+        routeStatus.textContent = routeRequestOptions?.length || liveRoutes.length
+          ? 'El servicio no respondió. Podés usar las rutas guardadas o calculadas en el teléfono, o abrir Google Maps.'
           : 'El servicio no devolvió un recorrido. Podés abrir Google Maps o cambiar el destino.';
       }
     }
@@ -1395,8 +1733,23 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       if (reason === 'location') {
         originError.textContent = '';
         update({ movement: true });
-      } else updateLocation();
+      } else {
+        updateLocation();
+        // Sin movimiento nuevo, el tiempo transcurrido también puede confirmar un desvío.
+        const before = state.activeRoute?.progress?.status;
+        if (advance(state)?.status !== before) drawPanels(activeDestination());
+      }
     });
+    layer(graphFile, loadGraph).then(result => {
+      graph = result;
+      if (isCurrent()) {
+        update({ keepView: Boolean(restoring) || Boolean(memory.selected) });
+        if (memory.selected) drawPreview();
+      }
+    }).catch(() => {
+      if (isCurrent()) routeStatus.textContent = 'El callejero guardado no está disponible: quedan las rutas guardadas y la consulta en línea.';
+    });
+    if (memory.need || theme === 'utiles') loadUseful();
     if (!walking) {
       walkingPromise ||= fetch(walkingFile, { credentials: 'omit' }).then(response => {
         if (!response.ok) throw new Error('HTTP ' + response.status);

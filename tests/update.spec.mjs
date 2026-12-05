@@ -174,6 +174,41 @@ test('quien tiene la v1.3.0 actualiza desde el aviso y conserva guardados y part
   }
 });
 
+test('quien tiene la v1.4.0 conserva cartas, partidas, favoritos y registros', async ({ page, context }, info) => {
+  test.skip(!hasTag('v1.4.0'), 'Falta la etiqueta v1.4.0 en esta copia del repositorio');
+  test.setTimeout(60_000);
+  const root = info.outputPath('web');
+  await publishTag('v1.4.0', root);
+  const { server, url, key } = await serve(root);
+  try {
+    await page.goto(url);
+    await expect(page.getByTestId('offline-status')).toContainText('Disponible sin conexión');
+    await keepSomething(page, url);
+    await page.goto(url + '#juegos/mazo/azar');
+    await page.getByRole('button', { name: 'La hicimos' }).click();
+    const before = await stored(page, key);
+    const events = key.replace(':paseo:v1', ':events:v1');
+    const logged = await stored(page, events);
+    const target = (await readFile(new URL('sw.js', current), 'utf8')).match(/const VERSION = '([^']+)'/)[1];
+
+    await cp(current, root, { recursive: true, force: true });
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.getByRole('complementary', { name: 'Actualización' }).getByRole('button', { name: 'Actualizar ahora' }).click();
+    await expect(page.locator('[data-version]')).toHaveText(target, { timeout: 20_000 });
+    await expectKept(page, key, before);
+    expect((await stored(page, key)).deck.done).toEqual(before.deck.done);
+    expect(JSON.stringify(await stored(page, events))).toContain(JSON.stringify(logged).slice(1, 120));
+
+    await context.setOffline(true);
+    await page.goto(url + '#mapa');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Otra manera de caminar' })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+    server.close();
+  }
+});
+
 test('una copia más vieja entregada por el servidor no se ofrece como versión nueva', async ({ page }, info) => {
   test.skip(!hasTag('v1.3.0'), 'Falta la etiqueta v1.3.0 en esta copia del repositorio');
   const root = info.outputPath('web');

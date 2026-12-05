@@ -60,3 +60,7 @@ Resultados en el [informe de pruebas](../TEST_REPORT.md).
 ## Iteración 1.4
 
 Resultados y defectos en el [informe de pruebas](../TEST_REPORT.md). Las pruebas de actualización publican en un servidor local las etiquetas v1.0.0, v1.2.0 y v1.3.0. Las capturas de los estados nuevos se revisaron a 412 y 320 px, sin desbordes horizontales, errores de página ni controles de menos de 44 px a 320 px.
+
+## Iteración 1.5
+
+Resultados en el [informe de pruebas](../TEST_REPORT.md). La ubicación se simula con el navegador y la pantalla apagada cambiando `visibilityState`; no reemplaza una prueba caminando.

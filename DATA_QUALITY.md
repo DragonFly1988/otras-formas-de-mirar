@@ -44,3 +44,7 @@ Las seis referencias visuales de 1C se revisaron. Las fotografías de Sagunto, V
 ## Capa editorial 1.4
 
 `web/data/cartas.json` reescribe textos jugables sin modificar `experiencias.json`. En nueve enigmas se cambió el problema (gc-067, 068, 069, 073, 074, 075, 076, 077 y 078) porque el original era ambiguo, no tenía solución, respondía mal o no planteaba un desafío; conservan el identificador. Las cartas nuevas son propuestas inventadas y no afirman hechos sobre lugares.
+
+## Capas de OpenStreetMap 1.5
+
+`web/data/calles.json` y `web/data/utiles.json` derivan de dos consultas acotadas a Overpass API (base de OpenStreetMap del 5/12/2026), © OpenStreetMap contributors, licencia ODbL. Las consultas están en `tools/osm/` y se convierten con `python -I tools/build-osm.py calles.json utiles.json`. Cada punto útil conserva tipo y número de OpenStreetMap, coordenadas, nombre, horario publicado y dirección cuando existen. No hubo verificación de campo.

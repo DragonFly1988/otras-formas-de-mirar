@@ -39,3 +39,14 @@ La versión 1.1.0 tiene su estado público en [GitHub Pages](https://dragonfly19
 | Azar y memoria | Baraja sin repeticiones, carta anterior, registro por carta y carta conservada al empezar. |
 | Acceso | Entradas por ganas, propuestas en fichas, enlace desde el mapa y «Lo que ya hicieron». |
 | Actualización | El aviso compara versiones. La 1.3.0 queda recuperable con la etiqueta `v1.3.0`. |
+
+## Iteración 1.5
+
+| Entrega 1.5 | Resultado |
+| --- | --- |
+| Ir hasta acá | Recorrido inmediato con rutas guardadas o calculadas en el teléfono. |
+| Formas de caminar | Seis patrones, temática y tiempo adicional, sobre calles de OpenStreetMap. |
+| En el camino | Secuencia numerada enlazada con el mapa. |
+| Paradas y desvíos | Varias paradas, estados de avance y opciones al salir del trazado. |
+| Comercios | Ocho necesidades como capa aparte. |
+| Versión anterior | Recuperable con la etiqueta `v1.4.0`. |

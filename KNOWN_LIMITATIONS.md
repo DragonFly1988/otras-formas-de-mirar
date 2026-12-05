@@ -1,5 +1,17 @@
 # Limitaciones
 
+## Iteración 1.5
+
+- Los recorridos generados cubren sólo el callejero guardado (de Once a Palermo). Afuera quedan la consulta en línea y Google Maps.
+- No se comprobaron en la calle veredas, obras, semáforos, cruces de avenidas, vías o plazas cerradas. El tiempo estimado no incluye esperas.
+- El primer y último trecho, desde el punto hasta la calle cartografiada, se une en línea recta.
+- Los patrones se aproximan; en tramos cortos o rectos varias formas dan casi lo mismo. Una variante puede entrar al destino por la esquina opuesta.
+- Los puntos útiles son una foto de OpenStreetMap del 5/12/2026: pueden faltar, haber cerrado o estar mal ubicados. La mayoría no tiene horario. Hay sólo 15 baños y 16 bebederos, algunos dentro de estaciones. Los horarios complejos se muestran sin interpretar y no consideran feriados.
+- El navegador no sigue la ubicación con la pantalla apagada: se actualiza al volver.
+- Los umbrales de desvío no se ajustaron caminando.
+- La separación al trazado y la secuencia usan líneas rectas; sólo «Pasar por acá, por calles» calcula el desvío caminando.
+- El código precacheado quedó en 480 KiB de 500.
+
 ## Iteración 1.4
 
 - Las cartas y reformulaciones son redacción editorial revisada por quien desarrolló. No se probaron con personas jugando.
