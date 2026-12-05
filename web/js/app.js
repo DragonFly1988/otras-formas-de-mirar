@@ -1,9 +1,11 @@
 import { appBase, namespace, themes, applyTheme } from './shell.js';
 import { createContext } from './context.js';
 import { createEventLog } from './storage.js';
+import { createLocationTracking } from './location-tracking.js';
+import { chooseIdentity, keepIdentity } from './identity.js';
 import { recommend, stabilize, toPoint, timeLabel } from './recommendations.js';
 import { createExplore } from './explore-view.js';
-import { el, mount, link, press, paragraph, imageAsset, normalize, labeledSummary } from './view.js';
+import { el, mount, link, press, paragraph, imageAsset, normalize, labeledSummary, icon } from './view.js';
 
 const root = document.querySelector('#view');
 const tabs = [...document.querySelectorAll('[data-tab]')];
@@ -43,6 +45,8 @@ let seed = new Uint32Array(1);
 crypto.getRandomValues(seed);
 let homeMode = 'explorar';
 let refreshCards = null;
+let closeJournalTracking = null;
+let identity = null;
 let mapView;
 let games;
 let renderTicket = 0;
@@ -97,7 +101,7 @@ const compiled = Promise.all([content, walks]).then(([content, walking])=>{
     if (!selected) return null;
     const detours=Object.fromEntries(routeGroup.flatMap(item=>(item.stop_ids ?? []).flatMap(id=>
       item.relative_to_direct ? [[id,{distanceM:item.relative_to_direct.distance_m,durationS:item.relative_to_direct.duration_seconds,
-        basis:'direct',provider:'Valhalla',originTitle:'Plaza Primero de Mayo'}]] : [])));
+        basis:'direct',provider:'Valhalla',originTitle:'Plaza Primero de Mayo',origin:toPoint(routeGroup.find(route=>!route.stop_ids.length)?.geometry.coordinates[0])}]] : [])));
     return {id:selected.id,destinationId:selected.destination_id,originId:selected.origin_id,
       geometry:selected.geometry.coordinates.map(toPoint).filter(Boolean),distanceM:selected.distance_m,
       durationS:selected.duration_seconds,stops:selected.stop_ids,detours};
@@ -136,14 +140,16 @@ const compiled = Promise.all([content, walks]).then(([content, walking])=>{
   return {data,walking,items,byId,href,open,garden,context,pick,ui,setDestination};
 });
 
-function themeFor(section,id,ctx) {
-  const night=ctx.local.hour<7 || ctx.local.hour>=20;
-  const selected=themeSetting!=='auto' ? themeSetting
-    : section==='juegos' ? 'ludico'
-    : section==='explorar' && ['botanico','esculturas'].includes(id) ? 'naturalista'
-    : section==='miradas' || ['arte','esculturas'].includes(id) ? 'artistico'
-    : id==='libros' ? 'literario' : night ? 'nocturno' : 'explorador';
-  applyTheme(selected);
+const tracking=createLocationTracking({state,notify,onChange:()=>queueMicrotask(()=>refreshCards?.(true))});
+
+function themeFor(section,id,context,{app,rows=[],item,background=false}={}) {
+  const garden=toPoint(app?.walking?.access?.coordinates ?? app?.garden?.coordinates);
+  const recent=context.interactions.consulted.slice(-4).map(id=>app?.byId.get(id)).filter(Boolean);
+  const next=chooseIdentity({section,id,context,garden,selection:themeSetting,intent:context.intent,
+    item,recommendations:rows.map(row=>row.item),recent});
+  identity=keepIdentity(identity,next,background);
+  applyTheme(identity.current.theme);
+  document.documentElement.dataset.edition=identity.current.edition;
 }
 
 const timeDescription = context => {
@@ -154,30 +160,34 @@ const timeDescription = context => {
 };
 
 function showHome(app) {
-  const hero = app.data.assets.find(asset=>asset.id.includes('pasaje-carlos-gardel'));
-  const game = app.pick('juegos','',1)[0]?.item;
-  const localTime = el('p',{class:'eyebrow date-line'},timeDescription(app.context()));
-  const recommendationRegion = el('section',{class:'section', id:'suggestions','aria-labelledby':'suggestion-title'});
-  const primaryActions = [
-    ['¿Qué hay cerca?','cerca'], ['Sorprendeme','sorpresa'], ['De camino','camino'],
+  const cityImage=app.data.assets.find(asset=>asset.id.includes('pasaje-carlos-gardel'));
+  const gardenImage=app.data.assets.find(asset=>asset.id.includes('arcibel'));
+  const game=app.pick('juegos','',1)[0]?.item;
+  const localTime=el('p',{class:'eyebrow date-line'},timeDescription(app.context()));
+  const photo=el('div',{class:'hero-photo'});
+  const recommendationRegion=el('section',{class:'section',id:'suggestions','aria-labelledby':'suggestion-title'});
+  const primaryActions=[
+    ['¿Qué hay cerca?','cerca'],['De camino','camino'],['Sorprendeme','sorpresa'],
   ];
-  const switches = primaryActions.map(([text,mode])=>press(text,()=>{
+  const switches=primaryActions.map(([text,mode])=>press(text,()=>{
     homeMode=homeMode===mode && mode!=='sorpresa'?'explorar':mode;
     crypto.getRandomValues(seed);
     tracks.delete(homeMode);
     refreshCards(false);
-    if (recommendationRegion.getBoundingClientRect().top > innerHeight-140) recommendationRegion.scrollIntoView({block:'start'});
+    if (recommendationRegion.getBoundingClientRect().top>innerHeight-140) recommendationRegion.scrollIntoView({block:'start'});
   },'chip',{'data-mode':mode}));
-  const links=el('div',{class:'filters quick-links'},
-    switches,link('Picada','#explorar/picada','chip'),link('Helado','#explorar/helado','chip'),link('Libros','#explorar/libros','chip'),
-    link('Jardín Botánico','#explorar/botanico','chip'));
+  const shortcuts=el('div',{class:'home-shortcuts'},
+    el('a',{class:'chip',href:'#explorar/picada'},icon('picada'),'Picada'),
+    el('a',{class:'chip',href:'#explorar/helado'},icon('helado'),'Helado'),
+    el('a',{class:'chip',href:'#explorar/libros'},icon('libros'),'Libros'));
+  const modes=el('div',{class:'filters quick-links'},switches,link('Jardín Botánico','#explorar/botanico','chip'));
   mount(root,
-    el('div',{class:'hero hero-illustrated'},
+    el('div',{class:'hero home-lead'},
       el('div',{class:'hero-copy'},localTime,el('h1',{},'Otras formas de mirar'),
-        paragraph('Un paseo por Buenos Aires, a tu ritmo.'),
-        el('div',{class:'actions'},link('¿A dónde vamos?','#mapa','button primary'),link('¿Qué hacemos hoy?','#explorar/agenda'))),
-      imageAsset(hero,true)),
-    links, recommendationRegion,
+        paragraph('Buenos Aires, a tu ritmo.','intro'),
+        el('div',{class:'actions'},link('¿A dónde vamos?','#mapa','button primary'),
+          link('¿Qué hacemos hoy?','#explorar/agenda'))),photo),
+    shortcuts,modes,recommendationRegion,
     el('section',{class:'section'},el('h2',{},'Mirar de a dos'),
       el('div',{class:'cards'},
         el('article',{class:'card'},paragraph('Miradas','eyebrow'),el('h3',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),paragraph('Tres futuros posibles para el mismo lugar.')),
@@ -194,26 +204,48 @@ function showHome(app) {
     tracks.set(homeMode,snapshot);
     const rows=snapshot.rows;
     const origin=context.location.label || app.byId.get(context.location.id)?.title || 'tu ubicación elegida';
-    const future = homeMode==='explorar' ? app.pick('agenda','',2) : [];
-    const hints = homeMode==='cerca' ? `Desde ${origin}. Distancias orientativas en línea recta.`
-      : homeMode==='camino' ? 'Paradas sobre recorridos peatonales precalculados.' : '';
+    const agenda=homeMode==='explorar' ? app.pick('agenda','',2) : [];
+    themeFor('inicio','',context,{app,rows:rows.concat(agenda),background});
+    const hero=identity.current.edition==='jardin' && gardenImage ? gardenImage : cityImage;
+    if (hero && photo.dataset.asset!==hero.id) {
+      photo.dataset.asset=hero.id;
+      photo.replaceChildren(...[imageAsset(hero,true)].filter(Boolean));
+    }
+    const hints=homeMode==='cerca' ? `Desde ${origin}. Distancias en línea recta.`
+      : homeMode==='camino' && context.activeRoute
+        ? 'Cerca del tramo que queda. La distancia geométrica al recorrido orienta la búsqueda y el desvío a pie se calcula aparte.' : '';
     const heading=el('h2',{id:'suggestion-title',tabindex:'-1'},modes[homeMode]);
-    const desktopCards=rows.map(row=>{
-      if (!recentShown.has(row.item.id)) { recentShown.add(row.item.id);record('mostrar',row.item.id); }
+    const asCard=row=>{
+      if (!recentShown.has(row.item.id)) {recentShown.add(row.item.id);record('mostrar',row.item.id);}
       const card=app.ui.card(row.item,'h3',row);
-      card.append(press('Descartar',()=>{
-        record('descartar',row.item.id);
-        notify('Sugerencia descartada para este paseo.');
-        draw(false);
-        recommendationRegion.querySelector('h2')?.focus({preventScroll:true});
-      },'chip discard',{'aria-label':`Descartar ${row.item.title}`}));
+      const actions=el('div',{class:'actions'},
+        row.corridor && !row.detour && press('Comparar desvío',()=>{
+          state.detourCandidateId=row.item.id;
+          browse('mapa');
+        },'chip'),
+        press('Descartar',()=>{
+          record('descartar',row.item.id);
+          notify('Sugerencia descartada para este paseo.');
+          draw(false);
+          recommendationRegion.querySelector('h2')?.focus({preventScroll:true});
+        },'chip discard',{'aria-label':`Descartar ${row.item.title}`}));
+      card.append(actions);
       return card;
-    });
-    recommendationRegion.replaceChildren(heading,...[paragraph(hints,'muted')].filter(Boolean),
-      rows.length ? el('div',{class:'cards'},desktopCards) :
-        el('div',{class:'panel'},paragraph(homeMode==='camino'?'No hay una alternativa calculada para este origen y destino.':'No hay una propuesta que encaje con la selección actual.'),
-          link(homeMode==='camino'?'Ver recorridos':'Explorar todas las fichas',homeMode==='camino'?'#mapa':'#explorar')),
-      ...(future.length?[el('h3',{class:'section'},'Agenda y oportunidades'),el('div',{class:'cards'},future.map(row=>app.ui.card(row.item,'h3',row)))]:[]));
+    };
+    const immediate=rows.filter(row=>row.horizon==='now');
+    const other=rows.filter(row=>row.horizon!=='now');
+    const immediateDeck=immediate.length ? el('div',{class:'cards home-deck'},immediate.map(asCard)) : null;
+    const otherDeck=other.length ? el('div',{class:'cards'},other.map(asCard)) : null;
+    const alternative=rows.length ? null : el('div',{class:'panel'},paragraph(homeMode==='camino'
+      ? (context.activeRoute ? 'Por ahora no hay fichas que encajen junto a este tramo.' : 'Elegí un recorrido en el mapa para mirar lo que hay a su alrededor.')
+      : 'Por ahora no hay propuestas que encajen con esta selección.'),
+      link(homeMode==='camino'?'Ver recorridos':'Explorar todas las fichas',homeMode==='camino'?'#mapa':'#explorar'));
+    recommendationRegion.replaceChildren();
+    mount(recommendationRegion,heading,paragraph(hints,'muted mode-intro'),immediateDeck,
+      otherDeck && el('h3',{class:'moment-later'},homeMode==='sorpresa'?'Para otro momento o un poco más lejos':'Para más tarde'),
+      otherDeck,alternative,
+      agenda.length>0 && el('div',{class:'home-agenda'},el('h3',{},'Agenda y oportunidades'),
+        el('div',{class:'cards'},agenda.map(row=>app.ui.card(row.item,'h3',row)))));
   }
   refreshCards=draw;
   draw();
@@ -254,8 +286,12 @@ function showMiradas(app,id) {
     grid.replaceChildren(...matches.filter(item=>item.id!=='prompt.fifty-years').map(item=>app.ui.card(item,'h3')));
   },'chip',{'aria-pressed':String(index===0)}));
   mount(root,el('h1',{},'Miradas'),
-    el('article',{class:'hero'},el('h2',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),
-      paragraph('Elegí una escena. Mirala desde tres futuros posibles.')),
+    el('article',{class:'miradas-lead'},
+      el('div',{},el('h2',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),
+        paragraph('Elegí una escena. Mirala desde tres futuros posibles.')),
+      el('figure',{class:'editorial-illustration'},
+        el('img',{src:'./media/miradas-editorial.webp',alt:'',width:'720',height:'480',decoding:'async'}),
+        el('figcaption',{},'Ilustración editorial'))),
     el('section',{class:'section panel'},el('h2',{},'Una consigna al azar'),result,press('Combinar otra mirada',draw,'button primary')),
     el('section',{class:'section'},el('h2',{},'Consignas'),el('div',{class:'filters section'},lenses),grid));
   lenses[0].click();
@@ -287,7 +323,7 @@ function showJournal(app) {
     log.clear();sessionDismissed.clear();saveDismissals();tracks.clear();recentShown.clear();
     confirmation.hidden=true;drawRows();clear.focus();notify('Registro eliminado de este dispositivo.');
   }),press('Cancelar',()=>{confirmation.hidden=true;clear.focus();}));
-  const theme=el('select',{id:'app-theme',onchange:event=>{themeSetting=state.themeMode=event.target.value;save();themeFor(active,'cuaderno',app.context());}},
+  const theme=el('select',{id:'app-theme',onchange:event=>{themeSetting=state.themeMode=event.target.value;save();themeFor(active,'cuaderno',app.context(),{app});}},
     el('option',{value:'auto'},'Automática'), themes.map((name,i)=>el('option',{value:name},themesLabels[i])));
   theme.value=themeSetting;
   const simulation=el('input',{id:'simulated-time',type:'time'});
@@ -306,10 +342,21 @@ function showJournal(app) {
       press('Volver a la hora actual',()=>{
         delete state.simulated;simulation.value='';tracks.clear();save();simStatus.textContent='Usando la hora de Buenos Aires.';
       })),simStatus);
+  const gpsStatus=el('p',{role:'status',class:'muted'});
+  const gpsButton=press('Seguir mi ubicación',()=>{
+    if (tracking.snapshot().enabled) tracking.stop(); else tracking.start();
+  });
+  closeJournalTracking=tracking.subscribe(status=>{
+    gpsButton.textContent=status.enabled?'Dejar de seguir mi ubicación':'Seguir mi ubicación';
+    gpsButton.disabled=!status.available;
+    gpsStatus.textContent=status.error || (status.paused?'Seguimiento en pausa.'
+      : status.waiting?'Buscando ubicación…':status.enabled?'Seguimiento activo mientras el paseo esté visible.':'Seguimiento desactivado.');
+  });
   mount(root,el('h1',{},'Tu cuaderno'),
     el('div',{class:'cards'},el('section',{class:'card'},el('h2',{},'Favoritos'),saved),el('section',{class:'card'},el('h2',{},'Para después'),pending)),
     labeledSummary('Ambientación y tiempo',el('div',{class:'catalog-filters'},
       el('label',{for:theme.id},'Ambientación',theme),el('label',{for:budget.id},'Tiempo disponible para propuestas',budget)),simForm),
+    labeledSummary('Ubicación durante el paseo',paragraph('Usá el GPS mientras esta página esté visible. El registro conserva acciones sobre fichas y juegos.'),gpsStatus,gpsButton),
     el('section',{class:'section'},el('h2',{},'Registro en este dispositivo'),
       paragraph('Se guardan acciones sobre fichas y juegos. Podés consultarlas, exportarlas o eliminarlas.'),
       el('div',{class:'actions'},press('Exportar registro',downloadLog),clear),confirmation,rows));
@@ -328,6 +375,8 @@ async function render(move=false) {
   const route=location.hash.slice(1).split('/').map(decode);
   if (route[0]==='contenido') return;
   const ticket=++renderTicket;
+  closeJournalTracking?.();
+  closeJournalTracking=null;
   const tab = tabs.find(item=>item.dataset.tab===route[0])?.dataset.tab ?? 'inicio';
   if (active==='mapa') {mapView?.destroy();mapView=null;}
   active=tab;
@@ -345,7 +394,7 @@ async function render(move=false) {
   }
   const [_,id,key] = route;
   const ctx=app.context();
-  themeFor(tab,id,ctx);
+  themeFor(tab,id,ctx,{app,item:app.byId.get(key ?? id)});
   if (move) {
     document.querySelector('main').focus({preventScroll:true});
     window.scrollTo(0,0);
@@ -358,7 +407,7 @@ async function render(move=false) {
       const item=app.byId.get(key);
       if (item){record('consultar',item.id);record('seleccionar',item.id);}
       app.ui.details(root,item);
-    } else app.ui.list(root,id ?? '',key);
+    } else refreshCards=app.ui.list(root,id ?? '',key);
   } else if (tab==='miradas') {
     if (id) record('consultar',id==='cincuenta'?'prompt.fifty-years':id);
     showMiradas(app,id);
@@ -372,7 +421,7 @@ async function render(move=false) {
     try {
       const [{createMapView}]=await Promise.all([import('./map-view.js'),loadLeaflet()]);
       if (ticket!==renderTicket) return;
-      mapView=createMapView({...app,state,save,record,notify});
+      mapView=createMapView({...app,state,save,record,notify,tracking,onContextChange:()=>refreshCards?.(true)});
       mapView.render(root);
     } catch {
       if (ticket!==renderTicket) return;
@@ -386,7 +435,6 @@ setInterval(async()=>{
   if (document.hidden || !['inicio','explorar'].includes(active)) return;
   const app=await compiled;
   if (!app) return;
-  themeFor(active,decode(location.hash.split('/')[1]),app.context());
-  refreshCards?.(true);
+  if (refreshCards) refreshCards(true);
 },5*60*1000);
 render();

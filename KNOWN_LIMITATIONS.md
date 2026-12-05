@@ -1,8 +1,16 @@
 # Limitaciones
 
 - La agenda corresponde al sábado 5 de diciembre de 2026. El material conserva la fecha, las fuentes y el estado de cupo. Los horarios comerciales son parciales y las aperturas se deben confirmar.
-- Los 141 lugares sin punto cartográfico se pueden buscar y abrir por dirección cuando existe. El banco del túnel vegetal y las ubicaciones individuales internas de esculturas siguen sin geolocalización verificada.
+- Los lugares sin punto cartográfico se pueden buscar y abrir por dirección cuando existe. El banco del túnel vegetal y las ubicaciones individuales internas de esculturas siguen sin geolocalización verificada.
 - Se conservaron tres recorridos calculados desde Plaza Primero de Mayo. El mapa sin conexión dibuja puntos y recorridos esquemáticos. Las calles en línea usan teselas de OpenStreetMap a pedido. Para otros pares, la consulta a FOSSGIS es opcional y sujeta al servicio. Los perfiles temáticos sin alternativa calculada ofrecen la directa y las paradas respaldadas, cuando existan.
 - El motor usa hora local y un umbral horario de ambientación nocturna. No incorpora meteorología en vivo, sombras de edificios ni un pronóstico de luz solar.
 - Los tiempos de Valhalla y las estimaciones de llegada son orientativos. Los accesos y cruces no se comprobaron físicamente. La apertura real de Google Maps como app nativa y la experiencia con TalkBack requieren una prueba en un teléfono.
 - El cuaderno pertenece al navegador que se usó. En modo privado o con almacenamiento restringido, la retención depende del navegador.
+
+## Iteración 1.1
+
+- Permanecen 102 lugares sin coordenadas. Los porcentajes de precisión y las cercanías a la ruta describen una aproximación cartográfica.
+- El cálculo de avance es geométrico. Ante un GPS impreciso o fuera del recorrido se muestra distancia al trazado sin presumir un tiempo desde el punto actual. Las rutas y los desvíos nuevos requieren conexión y respuesta del servicio externo.
+- La sesión GPS se detiene al ocultar la página y se pierde al cerrarla. La consulta de posiciones exactas no se guarda en el cuaderno. La copia GPS aproximada sigue siendo optativa.
+- Las referencias visuales de Fase 1C conservan enlace mientras se confirma la reutilización de la obra representada. La ilustración de Miradas no representa un lugar concreto.
+- La versión se verificó en Android emulado. La instalación nativa, el comportamiento de ahorro de energía en un teléfono real y TalkBack quedan pendientes.

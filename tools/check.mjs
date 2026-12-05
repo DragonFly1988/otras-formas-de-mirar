@@ -50,7 +50,7 @@ const core=[...inventory].filter(file=>!file.startsWith('media/') && !file.start
 const data=[...inventory].filter(file=>file.startsWith('data/'));
 const media=[...inventory].filter(file=>file.startsWith('media/'));
 const sizes=await Promise.all([sizeOf(core),sizeOf(data),sizeOf(media)]);
-assert(sizes[0] < 330*1024, 'El código y estilos superaron 330 KiB de precaché.');
+assert(sizes[0] < 395*1024, 'El código y estilos superaron 395 KiB de precaché.');
 assert(sizes[1] < 525*1024, 'Los datos esenciales superaron 525 KiB de precaché.');
-assert(sizes[2] < 640*1024, 'Las fotos opcionales superaron 640 KiB de precaché.');
+assert(sizes[2] < 685*1024, 'Las fotos opcionales superaron 685 KiB de precaché.');
 console.log(`${links} referencias locales y ${inventory.size} archivos de precaché. Código e interfaz ${sizes[0]} B, datos ${sizes[1]} B, fotografías ${sizes[2]} B.`);

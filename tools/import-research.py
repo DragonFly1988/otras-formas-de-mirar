@@ -440,6 +440,14 @@ def build(original, expanded):
     catalog["assets"] = curated_assets(expanded)
     catalog["botanical"] = botanical_perspectives()
     catalog["sources"] = list(sources.values())
+    quick_looks = {
+        "place.casa-calise": "Elegí un relieve de la fachada. ¿Qué cambia cuando lo mirás de costado?",
+        "place.hotel-garay": "Buscá un detalle en la parte alta. Comparalo con lo que pasa a nivel de la vereda.",
+        "place.el-arbol-parque-thays": "Compará por un momento la silueta del hierro con la de un árbol cercano.",
+    }
+    for place in catalog["places"]:
+        if place["id"] in quick_looks:
+            place["quick_observation"] = {"seconds": 30, "prompt": quick_looks[place["id"]]}
     rebuild_relations(catalog)
     validate(catalog)
     return catalog

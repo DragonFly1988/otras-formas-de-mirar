@@ -1,12 +1,12 @@
 // Bump when any public file changes to keep the release coherent offline.
-const VERSION = 'v1.1.0-beta.1';
+const VERSION = 'v1.1.0';
 const PREFIX = `ofdm-shell:${self.registration.scope}:`;
 const CACHE = PREFIX + VERSION;
 const CORE = [
   'index.html', 'css/app.css', 'css/map.css', 'css/games.css',
   'manifest.webmanifest', 'icons/app-192.png', 'icons/app-512.png',
   'js/app.js', 'js/shell.js', 'js/context.js', 'js/explore-view.js', 'js/view.js',
-  'js/recommendations.js', 'js/games-view.js', 'js/map-view.js',
+  'js/recommendations.js', 'js/identity.js', 'js/location-tracking.js', 'js/games-view.js', 'js/map-view.js',
   'js/geometry.js', 'js/storage.js', 'js/routing.js',
   'data/experiencias.json', 'data/walking.json',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
@@ -15,6 +15,7 @@ const CORE = [
   'vendor/leaflet/images/marker-shadow.png',
 ];
 const MEDIA = [
+  'media/miradas-editorial.webp',
   'media/botanical-1910-bhl.webp',
   'media/botanical-entrance-laura-patino-960.webp',
   'media/botanical-garden-arcibel.webp',

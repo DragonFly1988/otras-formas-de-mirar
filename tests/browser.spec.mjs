@@ -156,6 +156,9 @@ test('actualización del Service Worker, caché aislada y reapertura offline', a
   try {
     await page.goto(url);
     await expect(page.getByTestId('offline-status')).toContainText('Disponible sin conexión');
+    await page.goto(url+'#explorar/ficha/place.casa-calise');
+    await page.getByRole('button',{name:'Guardar favorito',exact:true}).click();
+    await page.goto(url+'#inicio');
     const secondTab = await context.newPage();
     await secondTab.goto(url);
     await page.evaluate(key => caches.open(key), sentinel);
@@ -178,6 +181,9 @@ test('actualización del Service Worker, caché aislada y reapertura offline', a
     await expect(updated.locator('[data-version]')).toHaveText(title);
     const keys = await updated.evaluate(() => caches.keys());
     expect(keys.sort()).toEqual([sentinel, `ofdm-shell:${url}:prueba-v2`].sort());
+    await updated.getByRole('link',{name:'Tu cuaderno',exact:true}).click();
+    await expect(updated.getByRole('link',{name:'Casa Calise',exact:true})).toBeVisible();
+    await expect(updated.getByText(/Guardada · Casa Calise/).first()).toBeVisible();
   } finally {
     await context.setOffline(false);
     server.close();

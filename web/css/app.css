@@ -101,3 +101,98 @@ img { max-width:100%; height:auto; }
 .listing-card h3 a, .related li > a { display:inline-flex; align-items:center; min-height:26px; }
 .photo-caption { display:block; font-weight:550; }
 .skip:focus { position:relative; display:inline-flex; align-items:center; min-height:44px; left:0; }
+
+/* El cuaderno de paseo, sus fichas y la baraja comparten una retícula. */
+:root { --printing:#344938; --time-panel:#343f32; --time-ink:#fbf7ec; }
+:root[data-theme="nocturno"] { --printing:#c0d6d2; --time-panel:#cbdfd8; --time-ink:#172c2a; }
+body { text-rendering:optimizeLegibility; }
+.mast .brand { letter-spacing:-.015em; }
+.tabbar a:focus-visible { z-index:1; }
+.tabbar svg { width:1.35rem; height:1.35rem; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
+.home-lead {
+  background:var(--surface); border-top:3px solid var(--accent); border-bottom:1px solid var(--edge);
+  display:grid; gap:1.25rem; align-items:center; padding:clamp(1rem,4vw,2.6rem); position:relative; overflow:hidden;
+}
+.home-lead .date-line { font-size:.78rem; font-variant-numeric:tabular-nums; }
+.home-lead h1 { font-size:clamp(2.8rem,8.9vw,5.35rem); max-width:11ch; line-height:.98; margin-bottom:.28em; }
+.home-lead .intro { font-weight:500; max-width:32ch; }
+.home-lead .hero-photo { margin:0; position:relative; display:grid; min-width:0; }
+.home-lead .hero-photo img { width:100%; aspect-ratio: 2.6; max-height:15rem; object-fit:cover; object-position:center 47%; }
+.home-lead .hero-photo figcaption { font-size:.68rem; line-height:1.3; padding-bottom:0; }
+.home-lead .photo-caption { display:none; }
+.home-lead .photo figcaption a { min-height:24px; display:inline-flex; align-items:center; }
+.home-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; margin-top:.83rem; }
+.home-shortcuts .chip { width:100%; justify-content:flex-start; padding-inline:.65rem; border-radius:.35rem; gap:.4rem; }
+.home-shortcuts svg { flex:0 0 auto; width:1.05rem; height:1.05rem; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.quick-links { margin-block:.65rem 1.2rem; }
+.quick-links button, .quick-links a { font-size:.86rem; }
+.mode-intro { margin-bottom:.9rem; }
+.home-deck { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.home-deck > :first-child { grid-column:1/-1; }
+.home-deck > :first-child h3 { font-size:clamp(1.5rem,6vw,2.4rem); }
+.home-deck .discard { min-height:38px; }
+.home-agenda { margin-top:2rem; }
+.moment-later { margin:1.4rem 0 .7rem; }
+.listing-card { position:relative; display:flex; flex-direction:column; align-items:flex-start; padding:clamp(.9rem,3vw,1.45rem); }
+.listing-card .eyebrow { margin:0 0 .35rem; letter-spacing:.045em; font-size:.78rem; }
+.listing-card h3 { margin-bottom:.45em; }
+.listing-card h3 a { color:var(--ink); text-decoration-color:var(--edge); }
+.listing-card p { margin-bottom:.58rem; }
+.listing-card .card-note { align-self:stretch; margin-top:.5rem; }
+.listing-card .card-note p { margin:.18rem 0; }
+.listing-card .card-meta { margin:0 0 .55rem; border-bottom:1px solid var(--edge); padding-bottom:.36rem; }
+.listing-card[data-editorial="urban"] { border-top:3px solid var(--accent); border-radius:.25rem .25rem .65rem .65rem; }
+.listing-card[data-editorial="event"] { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:.65rem; }
+.listing-card[data-editorial="event"] > :not(.card-clock) { grid-column:2; }
+.listing-card .card-clock { grid-column:1; grid-row:1/4; border-radius:.3rem; padding:.35rem .48rem; background:var(--time-panel); color:var(--time-ink);
+  font-size:.86rem; font-weight:780; max-width:5.2rem; font-variant-numeric:tabular-nums; line-height:1.24; }
+.listing-card[data-editorial="art"], .listing-card[data-editorial="garden"] { background:var(--wash); border-radius:.25rem; }
+.listing-card[data-editorial="photo"], .listing-card[data-editorial="look"] { border-radius:1rem .18rem .18rem 1rem; border-inline-start:.46rem solid var(--accent); }
+.listing-card[data-editorial="play"] { border-radius:.9rem; border-top:4px double var(--accent); }
+.listing-card[data-editorial="book"] { border-inline-start:.36rem double var(--accent); border-top-left-radius:.18rem; border-bottom-left-radius:.18rem; }
+.listing-card[data-editorial="food"] { border-bottom:3px solid var(--accent); }
+.related-by-type { display:grid; gap:1rem; }
+.detail-lead { margin-block:1.1rem; }
+.detail-lead[data-editorial="art"] { text-align:center; padding:1.35rem .85rem 1.05rem; background:var(--wash); border-block:1px solid var(--edge); }
+.detail-lead[data-editorial="art"] h1 { font-style:italic; margin-bottom:.37em; }
+.detail-lead[data-editorial="event"] { border-top:.35rem solid var(--accent); padding-top:1.05rem; }
+.detail-lead[data-editorial="urban"] { padding-inline-start:1rem; border-inline-start:3px solid var(--accent); }
+.detail-lead[data-editorial="photo"], .detail-lead[data-editorial="look"] { margin-top:1rem; border-bottom:1px solid var(--edge); }
+.art-notes { padding:.8rem 1.15rem; border-inline-start:2px solid var(--edge); margin-block:1rem; }
+.detail-body .photo-caption { line-height:1.4; }
+.miradas-lead { display:grid; gap:.85rem; padding:1.05rem; background:var(--wash); border:1px solid var(--edge); border-radius:.35rem; }
+.miradas-lead .editorial-illustration { margin:0; }
+.editorial-illustration img { display:block; width:100%; aspect-ratio:2.35; object-fit:cover; object-position:center 43%; border-radius:.22rem; }
+.editorial-illustration figcaption { font-size:.75rem; margin-top:.25rem; color:var(--muted); }
+.detail-fifty .consigna p { margin:.72rem 0; }
+.garden-intro { display:grid; gap:1rem; align-items:start; }
+.garden-intro .photo { margin:0; }
+.garden-views { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.65rem; }
+.garden-views .card { border-left:3px solid var(--accent); border-radius:.2rem; }
+.garden-views .card:nth-child(even) { background:var(--wash); }
+.game-cover { border-top:3px solid var(--accent); padding-top:.9rem; }
+.game-card { border-top-style:double; }
+.game-round { position:relative; overflow:hidden; }
+.game-round::before { content:""; display:block; height:.32rem; background:repeating-linear-gradient(90deg,var(--accent) 0 .65rem,transparent .65rem 1.05rem); margin-bottom:.8rem; }
+.gps-journal { margin-top:1rem; padding-top:.75rem; border-top:1px solid var(--edge); }
+:root[data-edition="jardin"] .home-lead { background:var(--wash); border-top-style:double; border-top-width:.34rem; }
+:root[data-edition="jardin"] .home-lead .hero-photo img { border-radius:28% 28% .28rem .28rem; }
+:root[data-edition="recorrido"] .home-lead { border-top-style:dashed; }
+:root[data-edition="noche"] .home-lead .hero-photo img { filter:saturate(.65); }
+:root[data-edition="lectura"] .home-lead h1 { font-style:italic; }
+@media (min-width:44rem) {
+  .home-lead { grid-template-columns:minmax(0,1.14fr) minmax(0,1fr); }
+  .home-lead .hero-photo img { aspect-ratio: 1.6; }
+  .garden-intro { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
+  .miradas-lead { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; }
+}
+@media (max-width:35rem) {
+  .home-deck { grid-template-columns:minmax(0,1fr); }
+  .home-lead .hero-photo img { max-height:7.5rem; }
+  .home-lead .hero-photo figcaption { line-height:1.25; }
+  .home-shortcuts .chip { padding-inline:.38rem; justify-content:center; }
+}
+@media (max-width:22rem) {
+  .home-shortcuts .chip { min-width:0; flex-wrap:nowrap; gap:.2rem; }
+  .home-shortcuts svg { width:.9rem; height:.9rem; }
+}

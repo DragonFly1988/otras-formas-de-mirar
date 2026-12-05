@@ -15,7 +15,9 @@ const street = item => /espacio publico|arte publico|pasaje|microdetalle|mirar d
 const commercial = item => /comercio|helad|librer|gastronomia|picada|quesos|fiambre/.test(tagsOf(item));
 
 function attention(item) {
-  const duration = item.observation_duration_minutes ?? item.duration_minutes;
+  const quick = item.quick_observation?.seconds;
+  const duration = (Number.isFinite(quick) && quick>0 ? quick/60 : null)
+    ?? item.observation_duration_minutes ?? item.duration_minutes;
   return typeof duration === 'number' ? duration : duration?.min ?? (item.type === 'event' ? 30 : 12);
 }
 
@@ -112,6 +114,14 @@ const profiles = {
 function estimate(item, context, origin) {
   const destination=toPoint(item.coordinates);
   const range=origin && destination ? distance(origin,destination) : null;
+  if (context.activeRoute?.destinationId===item.id) {
+    const active=routeProgress(context);
+    if (!active || active.progress===null) return {range,travel:null,route:false};
+    const remaining=Math.max(0,active.length-active.progress);
+    const approach=active.approach*1.4/72;
+    return {range,travel:Math.ceil(remaining/active.pace+approach),
+      route:active.approach<=20,selectedRoute:active.approach<=20};
+  }
   const planned=context.route?.find?.(entry=>entry.destination_id===item.id && entry.stop_ids?.length===0);
   if (planned) return {range,travel:Math.ceil(planned.duration_seconds/60),route:true};
   if (range===null || (origin?.accuracy ?? 0)>700) return {range:null,travel:null,route:false};
@@ -126,21 +136,23 @@ function routeProgress(context) {
   const location=origin && accuracy<=140 ? nearRoute(origin,route.geometry) : null;
   const liveProgress=location && location.offsetM<=Math.max(140,accuracy*2) ? location.alongM : null;
   const length=route.geometry.reduce((sum,pos,index,line)=>index ? sum+distance(line[index-1],pos) : 0,0);
-  return {route,progress:liveProgress,length};
+  const approach=liveProgress===null ? null : location.offsetM;
+  const pace=route.durationS>0 && length>0 ? length/(route.durationS/60) : 72;
+  return {route,origin,progress:liveProgress,length,approach,pace};
 }
 
 function corridorMetrics(item, corridor, direct) {
   if (!corridor || item.id===corridor.route.destinationId) return null;
   const coordinate=toPoint(item.coordinates);
   if (!coordinate) return null;
-  const {route,progress,length}=corridor;
+  const {route,origin,progress,approach,pace}=corridor;
   const hit=nearRoute(coordinate,route.geometry);
   if (!hit || hit.offsetM>320 || progress!==null && hit.alongM+100<progress) return null;
   const aheadM=progress===null ? null : hit.alongM-progress;
   const aliases=[item.id,...(item.alias_ids ?? [])];
-  const detour=aliases.map(id=>route.detours?.[id]).find(Boolean) ?? null;
-  const pathSpeed=route.durationS>0 && length>0 ? length/(route.durationS/60) : 72;
-  const travel=aheadM===null ? null : Math.ceil((Math.max(0,aheadM)+hit.offsetM*1.4)/pathSpeed);
+  const detour=aliases.map(id=>route.detours?.[id]).find(measured=>
+    measured && (!measured.origin || origin && (origin.accuracy ?? 0)<=140 && distance(origin,measured.origin)<=120)) ?? null;
+  const travel=aheadM===null ? null : Math.ceil(Math.max(0,aheadM)/pace+(approach+hit.offsetM)*1.4/72);
   return {range:direct.range,travel,route:false,offsetM:Math.round(hit.offsetM),aheadM,detour,corridor:true,
     behind:aheadM!==null && aheadM<-20};
 }

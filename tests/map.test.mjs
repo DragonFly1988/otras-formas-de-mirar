@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { activeRouteOptions, fetchWalkingChoices, mapCoordinates, walkingDirections } from '../web/js/map-view.js';
+import { activeRouteOptions, fetchWalkingChoices, fetchWalkingDetour, mapCoordinates, routeContext, walkingDirections } from '../web/js/map-view.js';
 
 const data = JSON.parse(await readFile(new URL('../web/data/walking.json', import.meta.url), 'utf8'));
 const garden = { id: 'place.jardin-botanico', address: 'Av. Santa Fe 3951', coordinates: [-58.4172564, -34.5825933] };
@@ -63,4 +63,45 @@ test('consulta alternativas en una única solicitud y descarta geometrías invá
   assert.equal(calls, 1);
   assert.equal(result.length, 2);
   assert.equal(result[1].distanceM - result[0].distanceM, 150);
+});
+
+test('expone sólo el recorrido seleccionado y compara desvíos guardados contra su directa', () => {
+  const [direct, viaReale, viaXul] = data.routes;
+  const selected = routeContext(viaXul, data.routes, garden.id);
+  assert.equal(selected.id, viaXul.id);
+  assert.equal(selected.destinationId, garden.id);
+  assert.equal(selected.originId, plaza.id);
+  assert.equal(selected.geometry.length, viaXul.geometry.coordinates.length);
+  assert.deepEqual(selected.stops, ['place.museo-xul-solar']);
+  assert.ok(Math.abs(selected.detours['place.reale-gourmet'].distanceM - (viaReale.distance_m - direct.distance_m)) < .1);
+  const live = routeContext({
+    id: 'live.0', live: true, distance_m: 2000, duration_seconds: 1900, stop_ids: [],
+    geometry: [{lat: -34.61, lng: -58.39}, {lat: -34.58, lng: -58.41}],
+  }, [], garden.id);
+  assert.deepEqual(live.geometry[1], {lat: -34.58, lng: -58.41});
+  assert.deepEqual(live.detours, {});
+});
+
+test('compara en la misma red la ruta directa y la ruta pasando por una parada', async () => {
+  const calls = [];
+  const origin = { lat: -34.61, lng: -58.398 };
+  const destination = { lat: -34.58, lng: -58.419 };
+  const stop = { lat: -34.60, lng: -58.403 };
+  const result = await fetchWalkingDetour(origin, destination, stop, async url => {
+    calls.push(new URL(url));
+    const direct = calls.length === 1;
+    return new Response(JSON.stringify({
+      code: 'Ok', routes: [{
+        distance: direct ? 4200 : 4320, duration: direct ? 3100 : 3220,
+        geometry: { type: 'LineString', coordinates: [[-58.398,-34.61],[-58.419,-34.58]] },
+      }],
+    }));
+  }, async () => {});
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].pathname, /-58\.398,-34\.61;-58\.403,-34\.6;-58\.419,-34\.58/);
+  assert.equal(calls[0].searchParams.get('alternatives'), 'false');
+  assert.equal(result.distanceM, 120);
+  assert.equal(result.durationS, 120);
+  assert.equal(result.basis, 'direct');
+  assert.deepEqual(result.origin, origin);
 });

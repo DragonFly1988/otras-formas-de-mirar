@@ -1,4 +1,5 @@
-import { distance, point } from './geometry.js';
+import { distance, nearRoute, point } from './geometry.js';
+import { gpsLocation } from './location-tracking.js';
 import { browserStore, createLastPosition } from './storage.js';
 import { routeFromOSRM } from './routing.js';
 
@@ -16,6 +17,9 @@ const namespace = 'ofdm:' + new URL('../', import.meta.url).pathname;
 const walkingFile = new URL('../data/walking.json', import.meta.url);
 const streetTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const walkingRouter = 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/';
+const walkingRequestInterval = 1_100;
+const routeSessions = new WeakMap();
+let liveSequence = 0;
 const profiles = {
   directo: 'Directo',
   explorar: 'Explorar',
@@ -91,12 +95,36 @@ export function activeRouteOptions(routes, from, to, profile, random = Math.rand
     : [direct, ...alternatives];
 }
 
-export async function fetchWalkingChoices(origin, destination, fetcher = fetch) {
-  const coordinates = [origin, destination].map(({ lat, lng }) => {
+export function routeContext(route, options, destinationId) {
+  const geometry = route.live
+    ? route.geometry : route.geometry.coordinates.map(([lng, lat]) => point(lat, lng));
+  const direct = options.find(option => !option.stop_ids.length);
+  const detours = {};
+  if (!route.live && direct) {
+    for (const option of options) {
+      if (option.stop_ids.length !== 1) continue;
+      detours[option.stop_ids[0]] = {
+        distanceM: option.distance_m - direct.distance_m,
+        durationS: option.duration_seconds - direct.duration_seconds,
+        provider: 'Valhalla',
+        basis: 'direct',
+        origin: direct.geometry.coordinates.length ? point(direct.geometry.coordinates[0][1], direct.geometry.coordinates[0][0]) : null,
+      };
+    }
+  }
+  return {
+    id: route.id, destinationId, originId: route.origin_id ?? null, geometry,
+    distanceM: route.distance_m, durationS: route.duration_seconds,
+    stops: route.stop_ids, detours,
+  };
+}
+
+async function fetchWalkingOptions(points, variants, fetcher = fetch) {
+  const coordinates = points.map(({ lat, lng }) => {
     const coordinate = point(lat, lng);
     return coordinate.lng + ',' + coordinate.lat;
   }).join(';');
-  const url = walkingRouter + coordinates + '?overview=full&geometries=geojson&alternatives=2';
+  const url = walkingRouter + coordinates + '?overview=full&geometries=geojson&alternatives=' + variants;
   const response = await fetcher(url, {
     credentials: 'omit', signal: AbortSignal.timeout(7000), referrerPolicy: 'strict-origin-when-cross-origin',
   });
@@ -111,6 +139,22 @@ export async function fetchWalkingChoices(origin, destination, fetcher = fetch) 
   });
   if (!choices.length) throw new Error('El servicio no devolvió un recorrido válido.');
   return choices;
+}
+
+export function fetchWalkingChoices(origin, destination, fetcher = fetch) {
+  return fetchWalkingOptions([origin, destination], 2, fetcher);
+}
+
+export async function fetchWalkingDetour(origin, destination, stop, fetcher = fetch,
+    pause = ms => new Promise(resolve => setTimeout(resolve, ms))) {
+  const started = performance.now();
+  const [direct] = await fetchWalkingOptions([origin, destination], false, fetcher);
+  await pause(Math.max(0, walkingRequestInterval - (performance.now() - started)));
+  const [via] = await fetchWalkingOptions([origin, stop, destination], false, fetcher);
+  return {
+    distanceM: via.distanceM - direct.distanceM, durationS: via.durationS - direct.durationS,
+    basis: 'direct', provider: 'FOSSGIS', origin: point(origin.lat, origin.lng),
+  };
 }
 
 function element(tag, label, className) {
@@ -167,7 +211,8 @@ function locationAge(at) {
   return 'hace ' + hours + ' h' + (elapsed % 60 ? ' ' + (elapsed % 60) + ' min' : '');
 }
 
-export function createMapView({ data, walking: initialWalking, state, save, open, record, notify }) {
+export function createMapView({ data, walking: initialWalking, state, save, open, record, notify,
+    tracking, onContextChange = () => {} }) {
   const places = new Map([plaza, garden, ...(data.places || []), ...(data.events || [])].map(entry => [entry.id, entry]));
   const publicPoints = [...places.values()].sort((a, b) => collator.compare(a.title, b.title));
   const aliases = new Map(publicPoints.flatMap(item => (item.alias_ids || []).map(alias => [alias, item])));
@@ -177,10 +222,16 @@ export function createMapView({ data, walking: initialWalking, state, save, open
   let walkingPromise;
   let activeMap;
   let layer;
+  let originMarker;
+  let unsubscribeTracking;
   let category = Object.hasOwn(categories, state.mapCategory) ? state.mapCategory : 'all';
   let profile = Object.hasOwn(profiles, state.walkingProfile) ? state.walkingProfile : 'directo';
-  let selectedRouteId = state.walkingRoute;
-  let liveRoutes = [];
+  let selectedRouteId = state.activeRoute?.id ?? state.walkingRoute;
+  const rememberedRoutes = routeSessions.get(state);
+  const compatibleSession = rememberedRoutes?.destinationId === (state.destination ?? garden.id);
+  if (rememberedRoutes && !compatibleSession) routeSessions.delete(state);
+  let liveRoutes = compatibleSession ? rememberedRoutes.routes : [];
+  let measuredDetours = compatibleSession ? rememberedRoutes.detours : Object.create(null);
   let generation = 0;
   let locationRequest = 0;
   let routingRequest = 0;
@@ -200,6 +251,9 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     locationRequest += 1;
     routingRequest += 1;
     routing = false;
+    unsubscribeTracking?.();
+    unsubscribeTracking = null;
+    originMarker = null;
     activeMap?.remove();
     activeMap = null;
     layer = null;
@@ -226,6 +280,19 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     remember.type = 'checkbox';
     rememberLabel.append(remember, ' Recordar la última posición aproximada por 24 h');
     const gps = action('Usar mi ubicación', locate);
+    const track = action('Seguir mi ubicación', () => {
+      if (tracking.snapshot().enabled) tracking.stop();
+      else {
+        locationRequest += 1;
+        originError.textContent = '';
+        tracking.start({ remember: remember.checked });
+      }
+    }, 'ofdm-map-follow');
+    track.hidden = !tracking;
+    track.setAttribute('aria-pressed', 'false');
+    const trackingStatus = element('p', '', 'muted ofdm-map-hint');
+    remember.checked = tracking?.snapshot().remember ?? false;
+    remember.addEventListener('change', () => tracking?.setRemember(remember.checked));
     const recover = action('Recuperar última ubicación', () => {
       const saved = savedPosition();
       if (!saved) {
@@ -237,6 +304,8 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     const forget = action('Borrar última ubicación', () => {
       try {
         last.clear();
+        remember.checked = false;
+        tracking?.setRemember(false);
         if (state.location?.kind === 'saved') setOrigin(null);
         else updateLocation();
         originError.textContent = 'Borraste la última ubicación guardada.';
@@ -245,8 +314,8 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       }
     });
     const reset = action('Usar Plaza Primero de Mayo', () => setOrigin(null));
-    originActions.append(gps, reset, recover, forget);
-    originPanel.append(originSummary, originActions, rememberLabel, originError);
+    originActions.append(gps, track, reset, recover, forget);
+    originPanel.append(originSummary, originActions, trackingStatus, rememberLabel, originError);
 
     const manual = element('details', '', 'ofdm-map-manual');
     manual.append(element('summary', 'Elegir ubicación manual'));
@@ -302,6 +371,7 @@ export function createMapView({ data, walking: initialWalking, state, save, open
         save();
         record('cambiar-destino', id);
         update();
+        onContextChange('destination');
         notify('Destino: ' + activeDestination().title);
       },
     );
@@ -353,7 +423,17 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     routeStatus.setAttribute('role', 'status');
     const online = action('Consultar ruta a pie en línea', getLiveRoute);
     const onlineHint = element('p', '', 'muted ofdm-map-hint');
-    routePanel.append(routeFilter.field, routeExplanation, routeList, routeStatus, online, onlineHint);
+    const detourPanel = element('details', '', 'ofdm-map-detour');
+    const detourSelector = selectField('Punto para la parada', [], '', () => {
+      detourStatus.textContent = '';
+      compare.disabled = routing || !detourSelector.select.value;
+    });
+    const compare = action('Comparar este desvío en línea', getDetour);
+    const detourStatus = element('p', '', 'muted');
+    detourStatus.setAttribute('role', 'status');
+    detourPanel.append(element('summary', '¿Cuánto suma pasar por un punto?'), detourSelector.field, compare, detourStatus,
+      element('p', 'FOSSGIS recibe el origen, el destino y el punto elegido. La comparación usa la ruta directa a pie y el camino pasando por el punto.', 'muted ofdm-map-hint'));
+    routePanel.append(routeFilter.field, routeExplanation, routeList, routeStatus, online, onlineHint, detourPanel);
 
     const nearby = element('section', '', 'section');
     const listTitle = element('h2', 'Puntos en el entorno');
@@ -401,7 +481,11 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     function resetRoutes() {
       selectedRouteId = null;
       delete state.walkingRoute;
+      delete state.activeRoute;
       liveRoutes = [];
+      measuredDetours = Object.create(null);
+      routeSessions.delete(state);
+      detourStatus.textContent = '';
       routeStatus.textContent = '';
       routeRequestOptions = null;
       routingRequest += 1;
@@ -419,11 +503,21 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       forget.hidden = !saved;
       recover.textContent = saved ? 'Última ubicación (' + locationAge(saved.at) + ')' : 'Recuperar última ubicación';
       publicOrigin.select.value = state.location?.id ?? '';
-      gps.disabled = !globalThis.isSecureContext || !navigator.geolocation;
+      const status = tracking?.snapshot();
+      gps.disabled = !globalThis.isSecureContext || !navigator.geolocation || Boolean(status?.enabled);
+      track.disabled = !globalThis.isSecureContext || !status?.available;
+      track.setAttribute('aria-pressed', String(Boolean(status?.enabled)));
+      track.textContent = status?.enabled ? 'Dejar de seguir mi ubicación' : 'Seguir mi ubicación';
+      trackingStatus.textContent = status?.error || (status?.paused ? 'Seguimiento pausado mientras la página está oculta.'
+        : status?.waiting ? 'Buscando una señal de GPS…'
+        : status?.enabled ? 'Seguimiento activo mientras usás el paseo.' : '');
+      remember.checked = status?.remember ?? remember.checked;
+      if (track.hidden) trackingStatus.hidden = true;
     }
 
     function setOrigin(origin, message = '') {
       locationRequest += 1;
+      if (origin?.kind !== 'gps') tracking?.stop();
       originError.textContent = message;
       state.location = origin;
       if (remember.checked && origin && ['manual', 'gps'].includes(origin.kind)) {
@@ -433,9 +527,10 @@ export function createMapView({ data, walking: initialWalking, state, save, open
           originError.textContent = 'El navegador impidió guardar la posición.';
         }
       }
-      resetRoutes();
+      if (origin?.kind !== 'gps') resetRoutes();
       save();
       update();
+      onContextChange('location');
     }
 
     function locate() {
@@ -445,11 +540,9 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       originError.textContent = 'Buscando tu ubicación…';
       navigator.geolocation.getCurrentPosition(position => {
         if (!isCurrent() || requestId !== locationRequest) return;
-        const { latitude, longitude, accuracy } = position.coords;
-        const message = accuracy > 400 ? 'El GPS devolvió una ubicación imprecisa.' : '';
-        setOrigin({
-          ...point(latitude, longitude), label: 'Ubicación del dispositivo', kind: 'gps', accuracy, at: position.timestamp,
-        }, message);
+        const fix = gpsLocation(position);
+        const message = fix.accuracy > 400 ? 'El GPS devolvió una ubicación imprecisa.' : '';
+        setOrigin(fix, message);
       }, error => {
         if (!isCurrent() || requestId !== locationRequest) return;
         gps.disabled = false;
@@ -459,8 +552,13 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       }, { enableHighAccuracy: false, maximumAge: 30_000, timeout: 10_000 });
     }
 
-    function showMap(origin, destination, geometry, pins, stops) {
+    function showMap(origin, destination, geometry, pins, stops, movement) {
       if (!activeMap) return;
+      if (movement && originMarker) {
+        originMarker.setLatLng(toLeaflet(origin));
+        originMarker.setTooltipContent(element('span', origin.label));
+        return;
+      }
       layer.clearLayers();
       const drawn = [];
       if (geometry?.length > 1) {
@@ -473,13 +571,14 @@ export function createMapView({ data, walking: initialWalking, state, save, open
         pin.bindTooltip(element('span', title));
         if (id) pin.on('click', () => open(id));
         pin.addTo(layer);
+        return pin;
       }
       for (const { place, coords } of pins) marker(coords, place.title, 'ofdm-map-point', place.id);
       for (const stop of stops) {
         const coords = mapCoordinates(stop, walking?.access);
         if (coords) marker(coords, stop.title, 'ofdm-map-stop', stop.id);
       }
-      marker(origin, origin.label, 'ofdm-map-origin');
+      originMarker = marker(origin, origin.label, 'ofdm-map-origin');
       drawn.push(toLeaflet(origin));
       const place = mapCoordinates(destination, walking?.access);
       if (place) {
@@ -491,12 +590,32 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       else activeMap.setView(toLeaflet(origin), 15, { animate: false });
     }
 
-    function update() {
+    function publishRoute(route, options, destinationId) {
+      if (state.activeRoute?.id === route?.id && state.activeRoute?.destinationId === destinationId) return;
+      if (route) {
+        const snapshot = routeContext(route, options, destinationId);
+        for (const [id, measurement] of Object.entries(snapshot.detours)) {
+          const known = placeFor(id);
+          if (known && known.id !== id) snapshot.detours[known.id] = measurement;
+        }
+        Object.assign(snapshot.detours, measuredDetours);
+        state.activeRoute = snapshot;
+      } else if (state.activeRoute) {
+        delete state.activeRoute;
+      } else {
+        return;
+      }
+      onContextChange('route');
+    }
+
+    function update({ movement = false } = {}) {
       updateLocation();
       const origin = activeOrigin();
       const destination = activeDestination();
       const destinationCoords = mapCoordinates(destination, walking?.access);
-      const from = origin.kind === 'public' ? origin.id : null;
+      const previousRoute = state.activeRoute;
+      const from = origin.kind === 'public' ? origin.id
+        : origin.kind === 'gps' && previousRoute?.destinationId === destination.id ? previousRoute.originId : null;
       if (!routeRequestOptions) {
         routeRequestOptions = activeRouteOptions(walking?.routes || [], from, destination.id, profile);
       }
@@ -505,11 +624,11 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       const allOptions = [...options, ...liveRoutes];
       const selected = allOptions.find(option => option.id === selectedRouteId) || allOptions[0];
       const stops = (selected?.stop_ids || []).map(placeFor).filter(Boolean);
-      const geometry = selected?.live
-        ? selected.geometry : selected?.geometry.coordinates.map(([lon, latitude]) => point(latitude, lon));
+      publishRoute(selected, options, destination.id);
+      const geometry = state.activeRoute?.geometry;
 
       const routeDestination = destination.id === garden.id
-        ? (walking?.access.address || garden.address)
+        ? (walking?.access?.address || garden.address)
         : destination.address;
       destinationSummary.textContent = [routeDestination, destination.neighborhood, destination.date].filter(Boolean).join(' · ');
       maps.href = walkingDirections(origin, destination, stops, walking?.access);
@@ -519,7 +638,7 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       if (options.length && profile === 'libros') {
         routeExplanation.textContent = 'Todavía no hay un desvío de librerías verificado para este tramo. Podés comparar las rutas guardadas.';
       }
-      routeList.replaceChildren(...allOptions.map(option => {
+      if (!movement) routeList.replaceChildren(...allOptions.map(option => {
         const stopTitles = option.stop_ids.map(id => placeFor(id)?.title).filter(Boolean);
         const title = option.live ? option.title : (stopTitles.length ? 'Vía ' + stopTitles.join(' y ') : 'Directa guardada');
         const summary = [km(option.distance_m), mins(option.duration_seconds)];
@@ -553,30 +672,113 @@ export function createMapView({ data, walking: initialWalking, state, save, open
         return coords && categoryMatches(place, category) && place.id !== destination.id && place.id !== origin.id
           ? [{ place, coords, separation: distance(origin, coords) }] : [];
       }).sort((a, b) => a.separation - b.separation);
-      pointsList.replaceChildren(...pins.slice(0, 6).map(({ place, separation }) => {
-        const row = element('li');
-        const button = action(place.title, () => open(place.id));
-        row.append(button, element('span', separation >= 1000 ? km(separation) : m(separation), 'muted'));
-        return row;
-      }));
-      if (!pins.length) pointsList.append(element('li', 'Todavía no hay puntos cartográficos en esta categoría.'));
-      showMap(origin, destination, geometry, pins, stops);
+      if (!movement || !pointsList.contains(document.activeElement)) {
+        pointsList.replaceChildren(...pins.slice(0, 6).map(({ place, separation }) => {
+          const row = element('li');
+          const button = action(place.title, () => open(place.id));
+          row.append(button, element('span', separation >= 1000 ? km(separation) : m(separation), 'muted'));
+          return row;
+        }));
+        if (!pins.length) pointsList.append(element('li', 'Todavía no hay puntos cartográficos en esta categoría.'));
+      }
+      if (!movement) refreshDetourCandidates(origin, destination, geometry);
+      showMap(origin, destination, geometry, pins, stops, movement);
+    }
+
+    function refreshDetourCandidates(origin, destination, geometry) {
+      detourPanel.hidden = !geometry || !mapCoordinates(destination, walking?.access);
+      if (detourPanel.hidden) return;
+      const previous = detourSelector.select.value;
+      const requested = placeFor(state.detourCandidateId)?.id;
+      const projectedOrigin = nearRoute(origin, geometry);
+      const progress = projectedOrigin?.offsetM < 300 ? projectedOrigin.alongM : 0;
+      const candidates = publicPoints.flatMap(place => {
+        const coords = mapCoordinates(place, walking?.access);
+        if (!coords || place.id === destination.id || distance(origin, coords) < 15) return [];
+        const projection = nearRoute(coords, geometry);
+        if (place.id === requested || place.id === previous || (projection?.offsetM < 450 && projection.alongM >= progress - 120)) {
+          return [{ place, offset: projection?.offsetM ?? Infinity }];
+        }
+        return [];
+      }).sort((a, b) => a.offset - b.offset);
+      const preferred = requested || previous;
+      const first = candidates.slice(0, 25);
+      const optionFor = (id, title) => {
+        const option = element('option', title);
+        option.value = id;
+        return option;
+      };
+      const preferredCandidate = candidates.find(item => item.place.id === preferred);
+      if (preferredCandidate && !first.includes(preferredCandidate)) first.push(preferredCandidate);
+      detourSelector.select.replaceChildren(optionFor('', 'Elegí un punto próximo'), ...first.map(({ place }) => optionFor(place.id, place.title)));
+      detourSelector.select.value = preferredCandidate?.place.id ?? '';
+      compare.disabled = routing || !detourSelector.select.value;
+      if (requested) {
+        detourPanel.open = true;
+        delete state.detourCandidateId;
+      }
+    }
+
+    async function getDetour() {
+      if (compare.disabled || routing || performance.now() - lastNetworkRequest < walkingRequestInterval) return;
+      const active = state.activeRoute;
+      const place = placeFor(detourSelector.select.value);
+      const origin = { ...activeOrigin() };
+      const destination = mapCoordinates(activeDestination(), walking?.access);
+      const stop = mapCoordinates(place, walking?.access);
+      if (!active || !destination || !stop) return;
+      lastNetworkRequest = performance.now();
+      const request = ++routingRequest;
+      routing = true;
+      online.disabled = compare.disabled = true;
+      detourStatus.textContent = 'Comparando las dos caminatas…';
+      try {
+        const fetchCurrent = (url, config) => {
+          if (!isCurrent() || request !== routingRequest || state.activeRoute !== active) throw new Error('Destinos desactualizados');
+          lastNetworkRequest = performance.now();
+          return fetch(url, config);
+        };
+        const result = await fetchWalkingDetour(origin, destination, stop, fetchCurrent);
+        if (!isCurrent() || request !== routingRequest) return;
+        if (state.activeRoute === active) {
+          active.detours[place.id] = result;
+          measuredDetours[place.id] = result;
+          routeSessions.set(state, { destinationId: active.destinationId, routes: liveRoutes, detours: measuredDetours });
+          const delta = (value, units) => (value < 0 ? '−' : '+') + units(Math.abs(value));
+          detourStatus.textContent = place.title + ' · ' + delta(result.distanceM, m) + ' · ' + delta(result.durationS, mins)
+            + ' respecto de la ruta directa en el momento de la consulta.';
+          onContextChange('detour');
+        } else {
+          detourStatus.textContent = 'El recorrido elegido cambió. Podés volver a comparar.';
+        }
+      } catch {
+        if (isCurrent() && request === routingRequest) detourStatus.textContent = 'La red peatonal no devolvió una comparación para este punto.';
+      } finally {
+        if (isCurrent() && request === routingRequest) {
+          routing = false;
+          update();
+        }
+      }
     }
 
     async function getLiveRoute() {
       const destination = mapCoordinates(activeDestination(), walking?.access);
-      if (!destination || online.disabled || performance.now() - lastNetworkRequest < 1100) return;
+      if (!destination || online.disabled || performance.now() - lastNetworkRequest < walkingRequestInterval) return;
+      const requestOrigin = activeOrigin();
+      const destinationId = activeDestination().id;
       lastNetworkRequest = performance.now();
       const request = ++routingRequest;
       routing = true;
-      online.disabled = true;
+      online.disabled = compare.disabled = true;
       routeStatus.textContent = 'Consultando la red peatonal…';
       try {
-        const results = await fetchWalkingChoices(activeOrigin(), destination);
+        const results = await fetchWalkingChoices(requestOrigin, destination);
         if (!isCurrent() || request !== routingRequest) return;
         routing = false;
+        const sequence = ++liveSequence;
         liveRoutes = results.map((result, index) => ({
-          id: 'live.' + index,
+          id: 'live.' + sequence + '.' + index,
+          origin_id: requestOrigin.id ?? null,
           title: index > 0 ? 'Alternativa en línea ' + index : 'Directa en línea',
           live: true,
           stop_ids: [],
@@ -585,6 +787,7 @@ export function createMapView({ data, walking: initialWalking, state, save, open
           geometry: result.geometry,
         }));
         selectedRouteId = liveRoutes[0].id;
+        routeSessions.set(state, { destinationId, routes: liveRoutes, detours: measuredDetours });
         update();
         routeStatus.textContent = liveRoutes.length > 1
           ? 'El servicio devolvió ' + liveRoutes.length + ' recorridos a pie.'
@@ -595,11 +798,17 @@ export function createMapView({ data, walking: initialWalking, state, save, open
         routeStatus.textContent = routeRequestOptions?.length
           ? 'El servicio no respondió. Podés usar las rutas guardadas o abrir Google Maps.'
           : 'El servicio no devolvió un recorrido. Podés abrir Google Maps o cambiar el destino.';
-        online.disabled = false;
+        update();
       }
     }
 
     update();
+    unsubscribeTracking = tracking?.subscribe((status, reason) => {
+      if (reason === 'location') {
+        originError.textContent = '';
+        update({ movement: true });
+      } else updateLocation();
+    });
     if (!walking) {
       walkingPromise ||= fetch(walkingFile, { credentials: 'omit' }).then(response => {
         if (!response.ok) throw new Error('HTTP ' + response.status);

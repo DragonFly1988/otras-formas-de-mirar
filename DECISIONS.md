@@ -7,3 +7,18 @@
 - Usar una ventana de 24 horas de interacciones para el ranking local, con descartes vigentes durante la sesión en esa pestaña. Guardar el evento con precisión de minuto. La posición exacta de GPS o ingresada a mano vive en memoria. La copia GPS aproximada sólo se guarda si se elige, y vence en 24 horas.
 - Cachear en grupo obligatorio la interfaz, los datos y Leaflet. Preparar las cinco fotos como recursos opcionales para tolerar el fallo de una imagen. Recuperar fotos faltantes al consultarlas con conexión. Las teselas de terceros se consultan sólo al pedirlas.
 - Publicar mediante el flujo revisado de GitHub Actions sobre un repositorio exclusivo. Los archivos de demostración se mantienen como fixtures para regresión local y quedan fuera del artefacto de publicación de v1.0.0.
+
+## Iteración 1.1
+
+- Resolver identificadores con alias, integrar primero fuentes y comparar después los parches. Mantener la evidencia de sector aun cuando una fuente directa tenga precedencia. Las exportaciones reproducibles conservan solo datos revisados y no requieren los archivos privados en el repositorio.
+- Conservar los recorridos que terminan en la puerta principal ya cartografiada. Guardar en memoria la ruta elegida y sus comparaciones. FOSSGIS recibe un origen, destino y parada únicamente si se solicita la comparación externa. Las comparaciones pierden vigencia en las propuestas al cambiar el punto de partida más de 120 m.
+- Usar GPS de bajo consumo con una distancia mínima inicial de 55 m y un umbral ligado a precisión. Pausar al ocultar, reanudar al volver y mantener el registro separado del GPS.
+- Proyectar sobre la polilínea y atenuar los puntos superados. Usar distancia geométrica para filtrar candidatos y datos de red para los desvíos comprobados. Los horarios restrictivos se evalúan con una llegada orientativa que sigue el recorrido elegido.
+- Considerar distancia, intención, hora, ubicación, predominio cultural y consultas recientes para la identidad visual. Aplicar cambios en segundo plano sólo cuando persiste la señal. Una elección manual de tema prevalece.
+- Incorporar observaciones editoriales breves de 30 segundos en Casa Calise, Hotel Garay y El Árbol, conservando los tiempos de observación de la investigación.
+
+### Ilustración editorial
+
+`web/media/miradas-editorial.webp` se generó con la herramienta integrada ImageGen, se redujo a 720 × 480 y se comprimió a WebP. Prompt final:
+
+> Create an original small editorial illustration for the section Miradas of a mobile walking notebook for Buenos Aires. Horizontal 3:2 art, cropped like a very quiet hand-printed risograph on warm ivory paper. Graphic, non-documentary, evocative of noticing from a sidewalk: a framed wrought iron shadow with fern leaf / ginkgo-like organic outline and one architectural curve in the corner, with two deliberate offset viewpoints, no map, no real identifiable landmark. Palette warm pale cream paper, dark plum ink, muted clay accent with very sparing ink. Strong negative space and bold confident line quality, legible at thumbnail size. Draw the graphic as finished editorial book art, grain subtly visible. No border, text, letters, people, photo realism, or logos. The crop edge can be filled with the same warm paper color. This is illustration, never intended as evidence of a specific place.

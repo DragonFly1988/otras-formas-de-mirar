@@ -13,3 +13,13 @@ El [sitio de proyecto](https://dragonfly1988.github.io/otras-formas-de-mirar/) y
 ## Iteración 1.1
 
 La primera entrega de la iteración incorpora la Fase 1C y sus reglas de horarios. Se conserva la [etiqueta v1.0.0](https://github.com/DragonFly1988/otras-formas-de-mirar/tree/v1.0.0) para recuperar la versión anterior.
+
+| Entrega 1.1 | Resultado |
+| --- | --- |
+| Catálogo | [Beta verificada por HTTPS](https://github.com/DragonFly1988/otras-formas-de-mirar/actions/runs/47475757026), commit `884f100`. Incluye el importador y la auditoría por operación. |
+| GPS y recorridos | Seguimiento optativo fuera del mapa, ruta seleccionada compartida, sugerencias por tramo restante y cálculo peatonal por solicitud. |
+| Contexto | Horas partidas y cierres después de medianoche, ETA según el recorrido elegido y grupos de propuestas según horizonte y disponibilidad. |
+| Interfaz | Material visual editorial, fichas diferenciadas por contenido y temas dependientes de la situación. |
+| Consolidación | Suite original conservada con nuevos casos de integración, GPS, rutas, caché y cuaderno. |
+
+La versión 1.1.0 tiene su estado público en [GitHub Pages](https://dragonfly1988.github.io/otras-formas-de-mirar/) y en el [historial de despliegues](https://github.com/DragonFly1988/otras-formas-de-mirar/deployments/github-pages).

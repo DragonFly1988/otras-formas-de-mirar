@@ -69,3 +69,24 @@ test('los horarios importados de Reale y Benavídez cambian las recomendaciones'
     assert.match(row.label,/desde las/);
   }
 });
+
+test('una comparación deja de describir el origen actual cuando el paseo avanzó',()=>{
+  const measurement={distanceM:130,durationS:95,origin:{lat:-34.61,lng:-58.403}};
+  const route={...activeRoute,detours:{'near-ahead':measurement}};
+  const current=when('16:00',{activeRoute:route,destination:'destino'});
+  assert.equal(recommend(choices,current,'camino')[0].detour,null);
+  const atOrigin=when('16:00',{activeRoute:route,destination:'destino',location:measurement.origin});
+  assert.deepEqual(recommend(choices,atOrigin,'camino')[0].detour,measurement);
+});
+
+test('la alternativa seleccionada puede hacer que se pierda el último ingreso del Botánico',async()=>{
+  const data=JSON.parse(await readFile(new URL('../web/data/experiencias.json',import.meta.url),'utf8'));
+  const walks=JSON.parse(await readFile(new URL('../web/data/walking.json',import.meta.url),'utf8'));
+  const garden=data.places.find(item=>item.id==='place.jardin-botanico');
+  const selected=walks.routes.find(item=>item.stop_ids.includes('place.reale-gourmet'));
+  const activeRoute={id:selected.id,destinationId:garden.id,durationS:selected.duration_seconds,
+    geometry:selected.geometry.coordinates.map(([lng,lat])=>({lat,lng}))};
+  const frame={location:activeRoute.geometry[0],destination:garden.id,route:walks.routes};
+  assert(recommend([garden],when('17:20',frame),'botanico').length);
+  assert.equal(recommend([garden],when('17:20',{...frame,activeRoute}),'botanico').length,0);
+});

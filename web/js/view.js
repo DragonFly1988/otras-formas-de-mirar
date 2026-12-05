@@ -49,3 +49,19 @@ export function labeledSummary(name, ...content) {
 export const formats = {
   place:'Lugar', object:'Pieza del Botánico', event:'Agenda', prompt:'Consigna', game:'Juego', game_content:'Ronda', story:'Historia',
 };
+
+const iconPaths={
+  picada:'M4 18h16M6 15l4-8 6 4 2 4zM8 12h1m4 1h1',
+  helado:'M8 11.5h8l-4 9zm-.2-.1a4.2 4.2 0 1 1 8.4 0',
+  libros:'M12 7v13M3 5c4-1 6 0 9 2 3-2 5-3 9-2v13c-4-1-6 0-9 2-3-2-5-3-9-2z',
+};
+
+export function icon(name) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',iconPaths[name]);
+  svg.append(path);
+  return svg;
+}

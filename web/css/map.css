@@ -138,3 +138,24 @@
   justify-content: flex-start;
   text-align: start;
 }
+
+.ofdm-map-follow[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--wash);
+}
+.ofdm-map-detour {
+  margin-top: .7rem;
+  padding-top: .25rem;
+  border-top: 1px solid var(--edge);
+}
+.ofdm-map-detour summary {
+  min-height: 44px;
+  padding-block: .65rem;
+  cursor: pointer;
+}
+.ofdm-map-detour button {
+  margin-top: .55rem;
+}
+.ofdm-map-detour label {
+  display: block;
+}
