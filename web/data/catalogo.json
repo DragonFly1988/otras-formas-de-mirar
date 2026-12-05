@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "a",
+      "title": "Punto A · microcentro",
+      "lat": -34.6072,
+      "lng": -58.3751
+    },
+    {
+      "id": "b",
+      "title": "Punto B · microcentro",
+      "lat": -34.6058,
+      "lng": -58.3791
+    },
+    {
+      "id": "c",
+      "title": "Punto C · fuera del corredor",
+      "lat": -34.6022,
+      "lng": -58.3748
+    }
+  ]
+}

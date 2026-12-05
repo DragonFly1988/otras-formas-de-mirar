@@ -1,0 +1,78 @@
+:root {
+  color-scheme: light;
+  --bg: #edf2f5;
+  --surface: #fff;
+  --text: #18242e;
+  --accent: #244c63;
+  --on-accent: #fff;
+  --line: #637887;
+  --focus: #12479a;
+  --map: #dce6ed;
+  --pad: clamp(0.85rem, 3.5vw, 1.5rem);
+  --gap: 0.75rem;
+  --radius: 0.65rem;
+  --tap: 44px;
+  --font: system-ui, sans-serif;
+}
+:root[data-theme="naturalista"] {
+  --bg: #edf3e9; --surface: #f9fcf6; --text: #15271b; --accent: #315b3e;
+  --on-accent: #fff; --line: #597560; --focus: #2754a0; --map: #dce9d8;
+}
+:root[data-theme="artistico"] {
+  --bg: #faedf3; --surface: #fff9fd; --text: #33152a; --accent: #84365a;
+  --on-accent: #fff; --line: #905878; --focus: #682ab3; --map: #eeddea;
+}
+:root[data-theme="literario"] {
+  --bg: #f6efe1; --surface: #fffcf3; --text: #302319; --accent: #6b432b;
+  --on-accent: #fff; --line: #826f5b; --focus: #174c92; --map: #efe3cf;
+}
+:root[data-theme="ludico"] {
+  --bg: #f6f0ff; --surface: #fffcff; --text: #271842; --accent: #5c34a0;
+  --on-accent: #fff; --line: #786091; --focus: #2145ab; --map: #e9e0fa;
+}
+:root[data-theme="nocturno"] {
+  color-scheme: dark;
+  --bg: #101923; --surface: #182635; --text: #f3f7ff; --accent: #b1ddff;
+  --on-accent: #0d2436; --line: #95adc3; --focus: #ffd46f; --map: #273a50;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 var(--font); overflow-wrap: anywhere; }
+header { border-bottom: 1px solid var(--line); background: var(--surface); }
+header nav, main, footer { width: min(100%, 52rem); margin-inline: auto; padding: var(--pad); }
+header nav, .actions { display: flex; flex-wrap: wrap; gap: 0.4rem var(--gap); align-items: center; }
+header a { display: inline-flex; align-items: center; min-height: var(--tap); padding-inline: 0.35rem; }
+header a[aria-current] { font-weight: 700; text-decoration-thickness: 0.2em; }
+main { padding-block: max(1rem, var(--pad)); }
+h1, h2 { line-height: 1.2; margin: 0 0 0.75rem; }
+h1 { font-size: clamp(1.75rem, 6vw, 2.55rem); }
+h2 { font-size: 1.28rem; }
+p { margin: 0.75rem 0; }
+section, .directory li, dialog { padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+section + section, #map + p + p + section { margin-block-start: var(--gap); }
+.directory { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: var(--gap); }
+.directory a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
+a { color: var(--accent); text-underline-offset: 0.18em; }
+button, .action, input, select { font: inherit; min-height: var(--tap); border: 1px solid var(--line); border-radius: 0.45rem; padding: 0.45rem 0.65rem; }
+button, .action { display: inline-flex; align-items: center; background: var(--accent); color: var(--on-accent); font-weight: 650; cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: default; }
+input, select { width: 100%; min-width: 0; color: var(--text); background: var(--surface); }
+label { display: block; }
+label input:not([type="checkbox"]), label select { display: block; margin-block-start: 0.25rem; }
+label.choice { display: flex; align-items: center; min-height: var(--tap); gap: 0.65rem; }
+input[type="checkbox"] { width: 1.15rem; flex: 0 0 1.15rem; }
+.fields { display: grid; gap: var(--gap); margin-bottom: var(--gap); }
+form button, #event-actions, #refresh-context { margin-block-start: var(--gap); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.skip { position: absolute; inset: 0 auto auto 0; padding: 0.7rem; z-index: 1500; background: var(--surface); transform: translateY(-150%); }
+.skip:focus { position: static; display: inline-flex; align-items: center; min-height: var(--tap); transform: none; }
+#map { background: var(--map); height: clamp(15rem, 55vw, 25rem); border: 1px solid var(--line); border-radius: var(--radius); }
+#map .leaflet-bar a { width: var(--tap); height: var(--tap); line-height: var(--tap); }
+#map .leaflet-control-attribution { color: #18242e; background: #fff; }
+#map .leaflet-control-attribution a { color: #244c63; }
+#map .route-base { stroke: var(--accent); }
+#map .route-stop { stroke: var(--accent); fill: var(--surface); }
+#map .route-selected { stroke: var(--accent); fill: var(--accent); }
+dialog { color: var(--text); max-width: min(28rem, calc(100vw - 2rem)); }
+dialog::backdrop { background: #101923aa; }
+[hidden] { display: none !important; }
+@media (min-width: 36rem) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

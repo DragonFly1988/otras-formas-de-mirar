@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es-AR" data-theme="explorador">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#244c63">
+  <title>Ruta y mapa · Otras formas de mirar</title>
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./css/site.css">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+  <script defer src="./vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="./js/route-page.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header>
+    <nav aria-label="Prototipos">
+      <a href="./index.html">Portada</a>
+      <a href="./ubicacion.html">Ubicación</a>
+      <a href="./ruta.html" aria-current="page">Ruta y mapa</a>
+      <a href="./contexto.html">Contexto y registro</a>
+    </nav>
+  </header>
+  <main id="contenido" tabindex="-1">
+    <h1>Ruta y mapa</h1>
+    <p>De Plaza de Mayo al Obelisco. Todos los puntos de este prototipo son públicos y están fijados en la muestra.</p>
+    <p id="route-status" data-testid="route-status" role="status">Cargando la captura peatonal…</p>
+    <div id="map" aria-label="Mapa interactivo del recorrido peatonal" role="region"></div>
+    <p>Podés desplazar y ampliar el mapa. Más abajo están los datos y las paradas en texto.</p>
+    <p>Datos © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Corregir el mapa</a></p>
+    <section aria-labelledby="route-title">
+      <h2 id="route-title">Trayecto peatonal</h2>
+      <p id="route-detail" role="status"></p>
+      <div class="actions">
+        <a class="action" id="maps" target="_blank" rel="noopener noreferrer" hidden>Abrir en Google Maps</a>
+        <button id="live-route" type="button" disabled>Consultar ruta en línea</button>
+      </div>
+      <p>Google Maps abre otra pestaña o la aplicación instalada. La consulta en línea contacta a FOSSGIS y envía los dos puntos de la muestra. Cada proveedor recibe los datos normales de la conexión.</p>
+    </section>
+    <section aria-labelledby="stops-title">
+      <h2 id="stops-title">Proximidad y desvíos</h2>
+      <ul id="distances"></ul>
+      <form id="detours">
+        <div class="fields">
+          <label>Distancia máxima a la ruta (m)<input id="max-offset" type="number" min="0" max="2000" value="150" required></label>
+          <label>Desvío adicional máximo (m)<input id="max-extra" type="number" min="0" max="3000" value="300" required></label>
+        </div>
+        <button id="calculate" type="submit" disabled>Calcular opciones</button>
+      </form>
+      <p id="options-status" role="status"></p>
+      <ul id="options" class="directory"></ul>
+    </section>
+  </main>
+  <footer>
+    <p data-testid="offline-status" id="offline-status" role="status">Preparando la copia sin conexión…</p>
+  </footer>
+</body>
+</html>
