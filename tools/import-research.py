@@ -439,19 +439,39 @@ def build(original, expanded):
                 record["related_ids"] = ["prompt.fifty-years"]
     catalog["assets"] = curated_assets(expanded)
     catalog["botanical"] = botanical_perspectives()
+    catalog["sources"] = list(sources.values())
+    rebuild_relations(catalog)
+    validate(catalog)
+    return catalog
+
+
+def rebuild_relations(catalog):
     relations = entries(catalog["relations"])
     add_relations(relations, catalog["objects"], catalog["botanical"], catalog["assets"])
     catalog["relations"] = list(relations.values())
-    catalog["sources"] = list(sources.values())
-    validate(catalog)
-    output = WEB / "data" / "experiencias.json"
-    output.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"{output.name}: " + ", ".join(f"{name}={len(group)}" for name, group in catalog.items()))
+
+
+def write_json(destination, value, **formatting):
+    destination.write_bytes((json.dumps(value, ensure_ascii=False, **formatting) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
     parser.add_argument("expanded", type=Path)
+    parser.add_argument("--phase1c", type=Path, help="Directory containing the verified Fase 1C patches")
+    parser.add_argument("--report", type=Path, default=WEB.parent / "docs" / "phase1c-integration.json")
     args = parser.parse_args()
-    build(args.original, args.expanded)
+    catalog = build(args.original, args.expanded)
+    if args.phase1c:
+        from phase1c import apply
+        walking = json.loads((WEB / "data" / "walking.json").read_text(encoding="utf-8"))
+        approved = Path(__file__).with_name("phase1c-approved-assets.json")
+        report = apply(catalog, args.phase1c, walking=walking, approved_assets=approved, web=WEB)
+        rebuild_relations(catalog)
+        validate(catalog)
+        write_json(args.report, report, indent=2)
+        print("Fase 1C: " + json.dumps(report["counts"], ensure_ascii=False))
+    output = WEB / "data" / "experiencias.json"
+    write_json(output, catalog, separators=(",", ":"))
+    print(f"{output.name}: " + ", ".join(f"{name}={len(group)}" for name, group in catalog.items()))

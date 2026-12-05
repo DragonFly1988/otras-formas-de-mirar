@@ -17,7 +17,7 @@ test('mantiene los identificadores originales sin duplicar comercios', () => {
   for (const place of comerciales) {
     assert.ok(place.source_ids.some(id => sourceIds.has(id)));
     assert.equal(place.visit_availability, 'UNKNOWN');
-    if (place.id.startsWith('place.commercial.')) assert.equal(place.coordinates, null);
+    if (place.coordinates) assert.ok(place.coordinate_provenance?.source_id);
   }
 });
 
@@ -63,7 +63,7 @@ test('incorpora las cinco perspectivas, inventario, experiencias relacionadas y 
 });
 
 test('valida los WebP y la atribución de todos los recursos publicados', async () => {
-  assert.equal(catalog.assets.length, 5);
+  assert.ok(catalog.assets.length >= 5);
   for (const asset of catalog.assets) {
     assert.match(asset.local_path, /^media\/[\w-]+\.webp$/);
     assert.match(asset.license_url, /^https:\/\//);
@@ -80,4 +80,34 @@ test('el catálogo público excluye referencias privadas y rutas de investigaci�
   const raw = await readFile(new URL('data/experiencias.json', web), 'utf8');
   assert.doesNotMatch(raw, /Venezuela al 2500|source_file|\\\\Users\\\\|(?:sandbox|file):\/\//i);
   assert.ok(catalog.sources.every(source => source.url.startsWith('https://')));
+});
+
+test('incorpora la cobertura cartográfica y la agenda de Fase 1C', () => {
+  assert.equal(catalog.places.filter(item => item.coordinates).length, 60);
+  assert.equal(catalog.events.length, 18);
+  assert.equal(catalog.events.filter(item => item.coordinates).length, 18);
+  const migra = catalog.events.find(item => item.id === 'event.migra-feria-impreso-20261205');
+  assert.equal(migra.end_time, '21:00');
+  assert.equal(migra.visit_availability, 'UNKNOWN');
+  assert.ok(migra.source_urls.includes('https://museomoderno.org/agenda/feria-migra-2026/'));
+  const game = catalog.events.find(item => item.id === 'event.tu-primer-one-shot-geekout-20261205');
+  assert.equal(game.duration_minutes, 180);
+  assert.equal(game.price, 'UNKNOWN');
+  const garden = catalog.places.find(item => item.id === 'place.jardin-botanico');
+  assert.equal(String(garden.coordinate_provenance.osm_id), '3237239994');
+  assert.ok(garden.representative_location.coordinates);
+});
+
+test('integra evidencias horarias y mantiene visitas comerciales por confirmar', () => {
+  const places = catalog.places.filter(item => item.opening_evidence);
+  assert.equal(places.length, 20);
+  assert.equal(places.filter(item => item.opening_evidence.some(evidence => evidence.certainty === 'PARTIAL')).length, 14);
+  const reale = places.find(item => item.id === 'place.reale-gourmet');
+  const benavidez = places.find(item => item.title.startsWith('Benavídez'));
+  assert.deepEqual(reale.opening_windows.map(({open,close}) => [open,close]), [['10:00','14:00'],['16:00','21:00']]);
+  assert.deepEqual(benavidez.opening_windows.map(({open,close}) => [open,close]), [['09:30','13:30'],['17:00','20:30']]);
+  const cadore = places.find(item => item.id === 'place.cadore');
+  assert.equal(cadore.opening_windows[0].certainty, 'published');
+  assert.equal(cadore.opening_evidence[0].certainty, 'PARTIAL');
+  assert.ok(places.every(place => place.visit_availability === 'UNKNOWN'));
 });

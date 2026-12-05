@@ -9,3 +9,7 @@
 | E · v1.0.0 | Control de datos y tamaños, pruebas de interacción y caché de interfaz, datos y fotografías. |
 
 El [sitio de proyecto](https://dragonfly1988.github.io/otras-formas-de-mirar/) y el [historial de despliegues](https://github.com/DragonFly1988/otras-formas-de-mirar/deployments/github-pages) muestran la versión publicada. El número de versión también está visible al pie de la aplicación.
+
+## Iteración 1.1
+
+La primera entrega de la iteración incorpora la Fase 1C y sus reglas de horarios. Se conserva la [etiqueta v1.0.0](https://github.com/DragonFly1988/otras-formas-de-mirar/tree/v1.0.0) para recuperar la versión anterior.

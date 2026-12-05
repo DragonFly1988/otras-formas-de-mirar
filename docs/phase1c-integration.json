@@ -1,0 +1,1803 @@
+{
+  "phase": "1C",
+  "date": "2026-12-05",
+  "counts": {
+    "places_geolocated_before": 21,
+    "places_geolocated_after": 60,
+    "events_before": 11,
+    "events_after": 18,
+    "events_added": 7,
+    "events_geolocated": 18,
+    "sources_before": 261,
+    "sources_after": 316,
+    "commercial_schedules": 20,
+    "direct_evidence": 6,
+    "sector_evidence": 14,
+    "usable_direct_schedules": 7,
+    "usable_sector_schedules": 13,
+    "assets_total": 5,
+    "assets_added": 0
+  },
+  "routes": {
+    "matching_geometry_count": 3,
+    "mapped_gate_osm_node": "3237239994"
+  },
+  "operations": {
+    "omitted": 101,
+    "applied": 125,
+    "pending": 104
+  },
+  "details": [
+    {
+      "group": "sources",
+      "id": "src-gcba-botanical-address",
+      "result": "omitted",
+      "canonical_id": "src-082",
+      "reason": "URL already exists"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-11371387469",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-12238741151",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-2710016225",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-2710881377",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-2767945355",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-2971997033",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-3052953753",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-3237239994",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-3257422269",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-3557357023",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-3659248206",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-4140695238",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-4143269710",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-4149413836",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-4251216689",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-4693828282",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-4709105332",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-4935621523",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-6067432986",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-6067432987",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-7111497595",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-724259206",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-113139227",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-264836323",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-265133238",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-292008955",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-292194016",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-345809373",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-345812195",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-345812199",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-345812205",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-349949834",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-357028077",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-439777221",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-61920211",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-888448135",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-commons-casa-calise",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-commons-lirios",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-commons-plegaria",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-commons-sagunto",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-commons-venus",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-eternacadencia-hours",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-florpaz",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-geekout-agenda",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-la-libre-event",
+      "result": "omitted",
+      "canonical_id": "src-087",
+      "reason": "URL already exists"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-map-ba",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-migra",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-planetarium-alert",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-planetarium-black-holes",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-planetarium-schedule",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-promesas-barro",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Buffala-Av-Pueyrredon-2100",
+      "result": "omitted",
+      "canonical_id": "place.buffala"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Cadore-Av-Corrientes-1695",
+      "result": "applied",
+      "canonical_id": "place.cadore"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Gaviota-Helados-Beruti-3336",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Tienta-Recoleta-Junin-1617",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Tienta-Palermo-Serrano-1478",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Bianca-Helados-Av-Raul-Scalabrini-Ortiz-2295",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Heladeria-Diechi-Av-Santa-Fe-1278",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Via-Maggiore-Av-Callao-777",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-La-Veneciana-Migueletes-1093",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-La-Veneciana-Av-Alicia-Moreau-de-Justo-1896",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-L-Sucre-Gurruchaga-1460",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Occo-Dorrego-1587",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Occo-Barrio-Norte-French-2695",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Occo-Conde-780",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Occo-Echeverria-1677",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Tino-Av-Diaz-Velez-4520",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Podio-Av-Corrientes-5602",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-La-Flor-de-Almagro-Av-Estado-de-Israel-4727",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Vanshelato-Recoleta-Marcelo-T-de-Alvear-1499",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Vanshelato-Villa-Crespo-Av-Corrientes-5095",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Vanshelato-Palermo-Soler-5581",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.heladeria-Panna-Esquina-Pueyrredon-y-Mansilla-numero-no-indicado-en-el-texto-consultado",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Reale-Productos-Gourmet-Av-Pueyrredon-2054",
+      "result": "omitted",
+      "canonical_id": "place.reale-gourmet"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-La-Gruyerie-Jorge-Luis-Borges-2335",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Franco-Parma-Palermo-Av-Coronel-Diaz-1817",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Don-Giuseppe-Beruti-3608",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Don-Dalmiro-Dr-Emilio-Ravignani-1441",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Franco-Parma-Botanico-Cabello-3695",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Franco-Parma-Barrio-Parque-Castex-3399",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-La-Esquina-Fiambreria-Beruti-3501",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Benavidez-Fiambres-Alemanes-Republica-Arabe-Siria-3002",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Maratea-Av-Cordoba-5541",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-El-Imperio-del-Fiambre-Jose-A-Cabrera-3819",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Del-Buen-Vivir-Scalabrini-Ortiz-1687",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-La-Fiambreria-La-Cumbre-Guemes-4146",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Cibo-Fiambreria-Bulnes-1846",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Queseria-y-Fiambreria-Seleccion-Thames-2120",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Fiambreria-Elisa-y-Anibal-Honduras-3711",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Al-Queso-Queso-Av-Santa-Fe-3870",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Schwartz-Berg-Fitz-Roy-1617",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-Lattay-Quesos-Bulnes-2042",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.picada-La-Fondue-Jeronimo-Salguero-3067",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Libreria-Norte-Av-Las-Heras-2225",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Libros-del-Pasaje-Thames-1762",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-La-Libre-Chacabuco-917",
+      "result": "applied",
+      "canonical_id": "place.la-libre"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Eterna-Cadencia-Honduras-5574-5582-las-fuentes-discrepan",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-La-Coop-Bulnes-640",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Mandragora-Libros-y-Cultura-Vera-1096",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Linda-Linda-Libreria-Av-Scalabrini-Ortiz-532-1-piso-por-escalera",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Verne-Libros-Juan-Ramirez-de-Velasco-1427",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Dain-Usina-Cultural-Nicaragua-4899",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Cespedes-Libros-Cespedes-3065",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Libros-del-Fondo-Costa-Rica-4568",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-La-Casa-del-Arbol-Av-Cordoba-5217",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Otras-Orillas-Mansilla-2974",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Mendel-Libros-Paraguay-5163",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Mil-Grullas-Malabia-1968",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Suerte-Maldita-Serrano-1394",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Alamut-Libros-Borges-1985",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Libreria-Borges-1975-Jorge-Luis-Borges-1975",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Bukola-Libros-Sinclair-3220",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Arcadia-Marcelo-T-de-Alvear-1548",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Nativa-Libros-Av-Pueyrredon-1920",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Cuspide-Recoleta-Vicente-Lopez-2036",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Hernandez-Av-Corrientes-1436",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.libreria-Sudestada-Tucuman-1533",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.play-Geek-Out-Club",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.play-DODA",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.play-El-Nucleo",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.play-The-Dungeon",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_references",
+      "id": "place.commercial.play-Cofrecito",
+      "result": "omitted"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.picada-Reale-Productos-Gourmet-Av-Pueyrredon-2054",
+      "result": "applied",
+      "canonical_id": "place.reale-gourmet"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.picada-Benavidez-Fiambres-Alemanes-Republica-Arabe-Siria-3002",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.libreria-Libreria-Norte-Av-Las-Heras-2225",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.libreria-La-Libre-Chacabuco-917",
+      "result": "applied",
+      "canonical_id": "place.la-libre"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.libreria-Eterna-Cadencia-Honduras-5574-5582-las-fuentes-discrepan",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.play-Geek-Out-Club",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Buffala-Av-Pueyrredon-2100",
+      "result": "applied",
+      "canonical_id": "place.buffala"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Cadore-Av-Corrientes-1695",
+      "result": "applied",
+      "canonical_id": "place.cadore"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Bianca-Helados-Av-Raul-Scalabrini-Ortiz-2295",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Heladeria-Diechi-Av-Santa-Fe-1278",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Via-Maggiore-Av-Callao-777",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-La-Veneciana-Migueletes-1093",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-La-Veneciana-Av-Alicia-Moreau-de-Justo-1896",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-L-Sucre-Gurruchaga-1460",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Gaviota-Helados-Beruti-3336",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Occo-Dorrego-1587",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Occo-Barrio-Norte-French-2695",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Occo-Conde-780",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Occo-Echeverria-1677",
+      "result": "applied"
+    },
+    {
+      "group": "commercial_hours",
+      "id": "place.commercial.heladeria-Podio-Av-Corrientes-5602",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.casa-calise",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.hotel-garay",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.hospital-espanol",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.spinetto",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.palacio-ortiz-basualdo",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.palacio-pereda",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.los-pisos-alvear",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.nunciatura-alvear",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.palacio-duhau",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.palacio-hume",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.residencia-casey",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.academias-nacionales",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.galeria-alvear",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.centro-cultural-recoleta",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.palais-de-glace-exterior",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Bianca-Helados-Av-Raul-Scalabrini-Ortiz-2295",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Heladeria-Diechi-Av-Santa-Fe-1278",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Via-Maggiore-Av-Callao-777",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-La-Veneciana-Av-Alicia-Moreau-de-Justo-1896",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Occo-Barrio-Norte-French-2695",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Occo-Echeverria-1677",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Tino-Av-Diaz-Velez-4520",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Podio-Av-Corrientes-5602",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Vanshelato-Recoleta-Marcelo-T-de-Alvear-1499",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-La-Gruyerie-Jorge-Luis-Borges-2335",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Franco-Parma-Palermo-Av-Coronel-Diaz-1817",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Franco-Parma-Barrio-Parque-Castex-3399",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-La-Esquina-Fiambreria-Beruti-3501",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Benavidez-Fiambres-Alemanes-Republica-Arabe-Siria-3002",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Libros-del-Pasaje-Thames-1762",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-La-Casa-del-Arbol-Av-Cordoba-5217",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Mendel-Libros-Paraguay-5163",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Mil-Grullas-Malabia-1968",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Alamut-Libros-Borges-1985",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Libreria-Borges-1975-Jorge-Luis-Borges-1975",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Arcadia-Marcelo-T-de-Alvear-1548",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Hernandez-Av-Corrientes-1436",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Sudestada-Tucuman-1533",
+      "result": "applied"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pasaje-zelaya",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.columna-plaza-italia",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.non-hi-ha",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.casa-de-los-lirios",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pasaje-colombo",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.sociedad-espanola",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.caja-mutua-pensiones",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.casa-pavos-reales",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.casa-grimoldi",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.confiteria-molino",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.estacion-once",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.plaza-miserere",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.escuela-mariano-acosta",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.basilica-santa-rosa",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.iglesia-regina-martyrum",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pasaje-discépolo",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.torre-saint",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.teatro-doria",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.abasto-shopping",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.universo-abasto",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.parque-estacion-urdimbre",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.plaza-sicilia-caperucita",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.fuente-riqueza-agropecuaria",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.leones-plaza-holanda",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.monumento-espanoles",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.monumento-garibaldi",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.monumento-urquiza",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.abuelo-inmortal",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.torso-botero-parque-thays",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.naciones-unidas-minujin",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pro-cultura-nacional",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pasaje-sarmiento",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pasaje-colombo-llamadores",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pasaje-rivarola",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.parque-thays-torre-agua",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.italpark-parque-thays",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.racionalista-alvear-parera",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.emilio-mitre",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.ramon-falcon",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.basilica-pilar",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.monumento-alvear",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.puente-peatonal-derecho",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.facultad-derecho",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.monumento-mitre",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.biblioteca-nacional-edificio",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.atc-edificio",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.palermo-chico-trazado",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.avenida-alvear-perspectiva",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.urdimbre-i-zorzal",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.urdimbre-ii-roma",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.mural-caro-diatomea",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.mural-isol-agüero",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.poesia-fernando-noy-luz",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.pasaje-piedad",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Gaviota-Helados-Beruti-3336",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Tienta-Recoleta-Junin-1617",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Tienta-Palermo-Serrano-1478",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-La-Veneciana-Migueletes-1093",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-L-Sucre-Gurruchaga-1460",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Occo-Dorrego-1587",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Occo-Conde-780",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-La-Flor-de-Almagro-Av-Estado-de-Israel-4727",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Vanshelato-Villa-Crespo-Av-Corrientes-5095",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Vanshelato-Palermo-Soler-5581",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.heladeria-Panna-Esquina-Pueyrredon-y-Mansilla-numero-no-indicado-en-el-texto-consultado",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Don-Giuseppe-Beruti-3608",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Don-Dalmiro-Dr-Emilio-Ravignani-1441",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Franco-Parma-Botanico-Cabello-3695",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Maratea-Av-Cordoba-5541",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-El-Imperio-del-Fiambre-Jose-A-Cabrera-3819",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Del-Buen-Vivir-Scalabrini-Ortiz-1687",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-La-Fiambreria-La-Cumbre-Guemes-4146",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Cibo-Fiambreria-Bulnes-1846",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Queseria-y-Fiambreria-Seleccion-Thames-2120",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Fiambreria-Elisa-y-Anibal-Honduras-3711",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Al-Queso-Queso-Av-Santa-Fe-3870",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Schwartz-Berg-Fitz-Roy-1617",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-Lattay-Quesos-Bulnes-2042",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.picada-La-Fondue-Jeronimo-Salguero-3067",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Libreria-Norte-Av-Las-Heras-2225",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Eterna-Cadencia-Honduras-5574-5582-las-fuentes-discrepan",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-La-Coop-Bulnes-640",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Mandragora-Libros-y-Cultura-Vera-1096",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Linda-Linda-Libreria-Av-Scalabrini-Ortiz-532-1-piso-por-escalera",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Verne-Libros-Juan-Ramirez-de-Velasco-1427",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Dain-Usina-Cultural-Nicaragua-4899",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Cespedes-Libros-Cespedes-3065",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Libros-del-Fondo-Costa-Rica-4568",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Otras-Orillas-Mansilla-2974",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Suerte-Maldita-Serrano-1394",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Bukola-Libros-Sinclair-3220",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Nativa-Libros-Av-Pueyrredon-1920",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.libreria-Cuspide-Recoleta-Vicente-Lopez-2036",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.play-Geek-Out-Club",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.play-DODA",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.play-El-Nucleo",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.play-The-Dungeon",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "place_coordinates",
+      "id": "place.commercial.play-Cofrecito",
+      "result": "pending",
+      "reason": "no unambiguous cartographic match"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-001",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-002",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-003",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-004",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-005",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-006",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-007",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-008",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-009",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-010",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-011",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-012",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-013",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-014",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-015",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-016",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-017",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-018",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-021",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-022",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-023",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-024",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-025",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-026",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-027",
+      "result": "omitted"
+    },
+    {
+      "group": "botanical_sculptures",
+      "id": "JB-ART-028",
+      "result": "omitted"
+    },
+    {
+      "group": "garden_access",
+      "id": "place.jardin-botanico",
+      "result": "applied"
+    },
+    {
+      "group": "walking_routes",
+      "id": "route.direct",
+      "result": "omitted",
+      "reason": "the published geometry, origin, stops and mapped main gate agree"
+    },
+    {
+      "group": "walking_routes",
+      "id": "route.with-reale",
+      "result": "omitted",
+      "reason": "the published geometry, origin, stops and mapped main gate agree"
+    },
+    {
+      "group": "walking_routes",
+      "id": "route.with-xul-solar",
+      "result": "omitted",
+      "reason": "the published geometry, origin, stops and mapped main gate agree"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-239518532",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-phase1c-migra-museo-moderno",
+      "result": "applied"
+    },
+    {
+      "group": "events",
+      "id": "event.migra-feria-impreso-20261205",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-node-724269086",
+      "result": "applied"
+    },
+    {
+      "group": "events",
+      "id": "event.promesas-barro-jh-20261205",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-1224777740",
+      "result": "omitted",
+      "canonical_id": "src-osm-planetario",
+      "reason": "URL already exists"
+    },
+    {
+      "group": "events",
+      "id": "event.agujeros-negros-planetario-20261205",
+      "result": "applied"
+    },
+    {
+      "group": "events",
+      "id": "event.alerta-espacial-planetario-20261205",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-331152795",
+      "result": "applied"
+    },
+    {
+      "group": "venue_coordinates",
+      "id": "place.commercial.play-Geek-Out-Club",
+      "result": "applied"
+    },
+    {
+      "group": "events",
+      "id": "event.puzzle-colaborativo-geekout-20261205",
+      "result": "applied"
+    },
+    {
+      "group": "venue_coordinates",
+      "id": "place.commercial.play-Geek-Out-Club",
+      "result": "omitted"
+    },
+    {
+      "group": "events",
+      "id": "event.tu-primer-one-shot-geekout-20261205",
+      "result": "applied"
+    },
+    {
+      "group": "sources",
+      "id": "src-osm-way-233341370",
+      "result": "applied"
+    },
+    {
+      "group": "events",
+      "id": "event.flor-paz-parque-centenario-20261205",
+      "result": "applied"
+    },
+    {
+      "group": "media_review",
+      "id": "visual.botanical.sagunto-commons",
+      "result": "pending",
+      "reason": "external source linked; underlying-work rights not verified for local distribution"
+    },
+    {
+      "group": "media_review",
+      "id": "visual.botanical.plegaria-tehuelche-commons",
+      "result": "pending",
+      "reason": "candidate not approved for publication"
+    },
+    {
+      "group": "media_review",
+      "id": "visual.botanical.venus-commons",
+      "result": "pending",
+      "reason": "external source linked; underlying-work rights not verified for local distribution"
+    },
+    {
+      "group": "media_review",
+      "id": "visual.urban.casa-calise-commons",
+      "result": "pending",
+      "reason": "candidate not approved for publication"
+    },
+    {
+      "group": "media_review",
+      "id": "visual.urban.casa-lirios-detail-commons",
+      "result": "pending",
+      "reason": "external source linked; underlying-work rights not verified for local distribution"
+    },
+    {
+      "group": "media_review",
+      "id": "visual.map.caba-thematic",
+      "result": "pending",
+      "reason": "candidate not approved for publication"
+    }
+  ]
+}

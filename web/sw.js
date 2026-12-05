@@ -1,5 +1,5 @@
 // Bump when any public file changes to keep the release coherent offline.
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0-beta.1';
 const PREFIX = `ofdm-shell:${self.registration.scope}:`;
 const CACHE = PREFIX + VERSION;
 const CORE = [

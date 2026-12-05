@@ -15,3 +15,9 @@ El campo `coordinates` conserva [longitud, latitud] con procedencia. Para las ca
 Cada imagen incluye autor, licencia o declaración de derechos, enlace al original, tratamiento y descripción. La foto atribuida a la categoría «Flor Indígena» advierte la identificación tentativa. Los relatos ficticios se etiquetan y se muestran con opción de revelar al jugar.
 
 Se revisaron antes de la publicación el material estructurado, el índice Git y la lista del artefacto. El importador conserva los paquetes fuente en el entorno local. El repositorio publica sólo datos depurados, fotografías autorizadas, código, pruebas y notas técnicas.
+
+## Fase 1C
+
+El catálogo mantiene 162 lugares y pasa de 21 a 60 con coordenadas. Siete entradas culturales elevan la agenda a 18 propuestas. Veinte comercios quedan cubiertos por ventanas que puede interpretar el motor. El detalle por operación se conserva en el [informe de integración](docs/phase1c-integration.json).
+
+Las coordenadas del acceso son las que ya usaba la versión 1.0.0. Las geometrías originales de la versión publicada se conservaron.

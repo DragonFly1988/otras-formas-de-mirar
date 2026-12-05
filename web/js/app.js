@@ -57,7 +57,7 @@ function record(type,id) {
 }
 
 function save() {
-  const serial = {...state};
+  const {activeRoute,detourCandidateId,...serial} = state;
   if (serial.location && !['public'].includes(serial.location.kind)) delete serial.location;
   store.setItem(stateKey,JSON.stringify(serial));
 }
@@ -92,6 +92,16 @@ const compiled = Promise.all([content, walks]).then(([content, walking])=>{
     if (typeof alias==='string') byId.set(alias,item);
   }
   const garden = byId.get(gardenId);
+  function savedPlan(routeGroup) {
+    const selected=routeGroup?.find(item=>item.id===state.walkingRoute) ?? routeGroup?.find(item=>!item.stop_ids?.length);
+    if (!selected) return null;
+    const detours=Object.fromEntries(routeGroup.flatMap(item=>(item.stop_ids ?? []).flatMap(id=>
+      item.relative_to_direct ? [[id,{distanceM:item.relative_to_direct.distance_m,durationS:item.relative_to_direct.duration_seconds,
+        basis:'direct',provider:'Valhalla',originTitle:'Plaza Primero de Mayo'}]] : [])));
+    return {id:selected.id,destinationId:selected.destination_id,originId:selected.origin_id,
+      geometry:selected.geometry.coordinates.map(toPoint).filter(Boolean),distanceM:selected.distance_m,
+      durationS:selected.duration_seconds,stops:selected.stop_ids,detours};
+  }
   const anchor = toPoint(byId.get(originId)?.coordinates) ?? {lat:-34.6115121,lng:-58.3981153};
   function context() {
     const cutoff = Date.now() - 24*60*60*1000;
@@ -99,7 +109,8 @@ const compiled = Promise.all([content, walks]).then(([content, walking])=>{
     for (const id of sessionDismissed) history.push({type:'descartar',itemId:id});
     const location = state.location ?? {...anchor,id:originId,kind:'public'};
     const route = location.id===originId ? routes.filter(route=>route.destination_id===(state.destination ?? gardenId)) : null;
-    return createContext({now:now(),location,destination:state.destination ?? gardenId,route,history,
+    const activeRoute=state.activeRoute ?? savedPlan(route);
+    return createContext({now:now(),location,destination:state.destination ?? gardenId,route,activeRoute,history,intent:homeMode,
       availabilityMinutes:state.availableMinutes || null,preferences:{topic:state.topic ?? ''}});
   }
   const pick = (mode, topic='', limit=3) => recommend(items,context(),mode,{limit,topic,seed:Number(seed[0])});
@@ -112,6 +123,10 @@ const compiled = Promise.all([content, walks]).then(([content, walking])=>{
   }
   function open(id) { browse(href(id).slice(1)); }
   function setDestination(id) {
+    if ((state.destination ?? gardenId)!==id) {
+      delete state.activeRoute;
+      delete state.walkingRoute;
+    }
     state.destination=id;
     save();
     record('cambiar-destino',id);

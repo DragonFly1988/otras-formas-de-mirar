@@ -161,7 +161,7 @@ test('actualización del Service Worker, caché aislada y reapertura offline', a
     await page.evaluate(key => caches.open(key), sentinel);
     const html = join(root, 'index.html');
     const sw = join(root, 'sw.js');
-    await writeFile(html, (await readFile(html, 'utf8')).replace('v1.0.0', title));
+    await writeFile(html, (await readFile(html, 'utf8')).replace(/(data-version>)v[0-9][^<]+/, '$1' + title));
     await writeFile(sw, (await readFile(sw, 'utf8')).replace(/const VERSION = '[^']+'/u, "const VERSION = 'prueba-v2'"));
     await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
     await expect(page.getByTestId('offline-status')).toContainText('Actualización preparada');

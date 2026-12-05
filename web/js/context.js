@@ -2,7 +2,7 @@ export const localZone = 'America/Argentina/Buenos_Aires';
 
 export function createContext({
   now = new Date(), timeZone = localZone, location = null, destination = null,
-  availabilityMinutes = null, route = null, proximity = null, preferences = {}, history = [],
+  availabilityMinutes = null, route = null, activeRoute = null, proximity = null, preferences = {}, history = [],
   intent = null, availableContent = [],
 } = {}) {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -13,7 +13,7 @@ export function createContext({
   return {
     now: now.toISOString(),
     local: { timeZone, date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), minute: Number(parts.minute) },
-    location, destination, availabilityMinutes, route, proximity, preferences, intent,
+    location, destination, availabilityMinutes, route, activeRoute, proximity, preferences, intent,
     availableContent: [...availableContent],
     history: [...history],
     interactions: {

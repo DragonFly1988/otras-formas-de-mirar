@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.1.0-beta.1 · 5 de diciembre de 2026
+
+- Catálogo Fase 1C integrado de forma repetible, con 60 lugares geolocalizados, siete propuestas culturales y horarios comerciales que intervienen en las recomendaciones.
+- Referencia recuperable de 1.0.0 mediante la etiqueta de Git `v1.0.0`.
+
 ## 1.0.0 · 5 de diciembre de 2026
 
 - Navegación completa con buscador global, barrios, agenda, catálogo de curiosidades y experiencia del Botánico.
