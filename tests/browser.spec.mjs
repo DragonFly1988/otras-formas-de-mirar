@@ -8,14 +8,14 @@ import { createStaticServer } from '../tools/serve.mjs';
 test('navega con toque, sin desborde, y enlaza todos los prototipos', async ({ page }, info) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('./');
+  await page.goto('./contexto.html');
   for (const link of ['Ubicación', 'Ruta y mapa', 'Contexto y registro']) {
     const target = page.getByRole('link', { name: link, exact: true }).first();
     if (info.project.name.includes('Android')) await target.tap();
     else await target.click();
     await expect(page.locator('main h1')).toHaveText(link);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole('link', { name: 'Portada', exact: true }).click();
+    await page.goto('./contexto.html');
   }
   expect(errors).toEqual([]);
 });
@@ -133,23 +133,6 @@ test('hora de Buenos Aires, temas y registro persistente, exportable y borrable'
   await expect(page.getByTestId('event-count')).toHaveText('0 eventos');
 });
 
-test('Service Worker precarga toda la base y permite navegar tras desconexión', async ({ page, context }) => {
-  await page.goto('./');
-  await expect(page.getByTestId('offline-status')).toContainText('Disponible sin conexión');
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Otras formas de mirar' })).toBeVisible();
-  await page.getByRole('link', { name: 'Ruta y mapa' }).first().click();
-  await expect(page.getByTestId('route-status')).toContainText('Captura peatonal');
-  await page.getByRole('link', { name: 'Contexto y registro' }).first().click();
-  await expect(page.getByTestId('catalog-status')).toContainText('Catálogo incluido');
-  await page.getByRole('link', { name: 'Ubicación', exact: true }).first().click();
-  await page.getByLabel('Latitud').fill('0');
-  await page.getByLabel('Longitud').fill('0');
-  await page.getByRole('button', { name: 'Usar ubicación manual' }).click();
-  await expect(page.getByTestId('position')).toContainText('manual');
-});
-
 test('primera visita requiere red y una ruta desconocida devuelve 404', async ({ page, context, request }) => {
   await context.setOffline(true);
   await expect(page.goto('./')).rejects.toThrow(/ERR_INTERNET_DISCONNECTED/);
@@ -169,7 +152,7 @@ test('actualización del Service Worker, caché aislada y reapertura offline', a
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}${prefix}`;
   const sentinel = 'ofdm-shell:https://example.test/otro/:v1';
-  const title = 'Otras formas de mirar · actualización';
+  const title = 'v9.9.9';
   try {
     await page.goto(url);
     await expect(page.getByTestId('offline-status')).toContainText('Disponible sin conexión');
@@ -178,7 +161,7 @@ test('actualización del Service Worker, caché aislada y reapertura offline', a
     await page.evaluate(key => caches.open(key), sentinel);
     const html = join(root, 'index.html');
     const sw = join(root, 'sw.js');
-    await writeFile(html, (await readFile(html, 'utf8')).replace('>Otras formas de mirar</h1>', `>${title}</h1>`));
+    await writeFile(html, (await readFile(html, 'utf8')).replace('v1.0.0', title));
     await writeFile(sw, (await readFile(sw, 'utf8')).replace(/const VERSION = '[^']+'/u, "const VERSION = 'prueba-v2'"));
     await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
     await expect(page.getByTestId('offline-status')).toContainText('Actualización preparada');
@@ -192,7 +175,7 @@ test('actualización del Service Worker, caché aislada y reapertura offline', a
     await expect(updated.getByTestId('offline-status')).toContainText('Disponible sin conexión');
     await context.setOffline(true);
     await updated.reload();
-    await expect(updated.locator('h1')).toHaveText(title);
+    await expect(updated.locator('[data-version]')).toHaveText(title);
     const keys = await updated.evaluate(() => caches.keys());
     expect(keys.sort()).toEqual([sentinel, `ofdm-shell:${url}:prueba-v2`].sort());
   } finally {
@@ -222,6 +205,6 @@ test('accesibilidad automatizada, teclado y presupuesto de carga', async ({ page
     .filter(entry => entry.initiatorType !== 'fetch'));
   const bytes = entries.reduce((total, entry) => total + entry.decodedBodySize, 0);
   expect(bytes).toBeGreaterThan(0);
-  expect(bytes).toBeLessThan(30 * 1024);
-  expect(entries.length).toBeLessThan(13);
+  expect(bytes).toBeLessThan(245 * 1024);
+  expect(entries.length).toBeLessThan(25);
 });

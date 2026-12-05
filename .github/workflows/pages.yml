@@ -27,10 +27,16 @@ jobs:
           test -z "$(find web -type l -print -quit)"
       - name: Leer la configuración de Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-      - name: Empaquetar web/
+      - name: Preparar el sitio público
+        run: |
+          cp -R web public-site
+          rm public-site/contexto.html public-site/ruta.html public-site/ubicacion.html
+          rm public-site/css/site.css public-site/data/catalogo.json public-site/data/recorrido.json
+          rm public-site/js/catalog.js public-site/js/context-page.js public-site/js/location-page.js public-site/js/route-page.js
+      - name: Empaquetar el sitio público
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
-          path: web
+          path: public-site
 
   deploy:
     runs-on: ubuntu-latest

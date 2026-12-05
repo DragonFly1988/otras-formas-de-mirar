@@ -1,7 +1,7 @@
-import { isItemId } from './catalog.js';
+const isItemId = value => typeof value === 'string' && /^[a-zA-Z][a-zA-Z0-9_.-]{0,159}$/.test(value);
 import { point } from './geometry.js';
 
-export const eventTypes = Object.freeze(['mostrar', 'consultar', 'seleccionar', 'descartar', 'completar']);
+export const eventTypes = Object.freeze(['mostrar', 'consultar', 'seleccionar', 'descartar', 'completar', 'cambiar-destino', 'iniciar-juego', 'finalizar-juego', 'guardar']);
 const ageLimit = 86_400_000;
 
 function readJSON(store, key) {

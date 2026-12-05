@@ -9,16 +9,19 @@
   <link rel="icon" href="./icons/app-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./css/app.css">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./css/map.css">
+  <link rel="stylesheet" href="./css/games.css">
   <script type="module" src="./js/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#contenido">Saltar al contenido</a>
-  <header class="mast"><a href="#inicio">Otras formas <em>de mirar</em></a><span>Buenos Aires</span></header>
+  <header class="mast"><a class="brand" href="#inicio"><span>Otras formas <em>de mirar</em></span></a><a class="journal-link" href="#inicio/cuaderno">Tu cuaderno</a></header>
   <main id="contenido" tabindex="-1">
     <div id="view"><h1>Otras formas de mirar</h1><p>Cargando el paseo…</p></div>
     <noscript><p>Activá JavaScript para usar el cuaderno de paseo.</p></noscript>
   </main>
-  <footer class="site-foot"><span data-version>v0.1.0</span><span id="offline-status" role="status">Preparando la copia sin conexión…</span></footer>
+  <footer class="site-foot"><span data-version>v1.0.0</span><span id="offline-status" data-testid="offline-status" role="status">Preparando la copia sin conexión…</span><details class="offline-details"><summary>Qué funciona offline</summary><p>Después de la primera carga, podés consultar fichas, fotos, juegos, consignas, el registro y los recorridos guardados. Las calles externas y las rutas nuevas se consultan con conexión.</p></details></footer>
   <nav class="tabbar" aria-label="Paseo">
     <a href="#inicio" data-tab="inicio"><span aria-hidden="true">⌂</span>Inicio</a>
     <a href="#mapa" data-tab="mapa"><span aria-hidden="true">⌖</span>Mapa</a>

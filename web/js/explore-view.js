@@ -1,0 +1,201 @@
+import { availability } from './recommendations.js';
+import { el, mount, link, press, paragraph, normalize, itemText, readText, outside, imageAsset, labeledSummary, formats } from './view.js';
+
+export const categories = [
+  ['agenda','Agenda cultural', item=>item.type==='event'],
+  ['inadvertida','Buenos Aires inadvertida', item=>item.type==='place' && /curiosidad|microdetalle|observacion|pasaje|patrimonio|historia/.test(tags(item))],
+  ['arte','Arte', item=>item.type==='object' || /arte|escultura|museo|mural/.test(tags(item))],
+  ['arquitectura','Arquitectura', item=>/arquitectura|patrimonio|urbanismo/.test(tags(item))],
+  ['libros','Librerías', item=>/librer|libros usados/.test(tags(item)) || /feria de libros/i.test(item.title)],
+  ['gastronomia','Gastronomía', item=>/gastronom|queso|almacen|picada|fiambre/.test(tags(item))],
+  ['picada','Picada y fiambrerías', item=>/picada|queso|fiambre|charcuter|deli/.test(tags(item))],
+  ['helado','Heladerías', item=>/helad/.test(tags(item))],
+  ['ludicos','Espacios lúdicos', item=>item.type==='place' && /jueg|ludic|juguet/.test(tags(item))],
+  ['cine','Cine', item=>item.type==='event' && /cine|film|taymor|lugones|maslloren|pelicula/.test(normalize(itemText(item))) || item.type==='place' && /cine/.test(tags(item))],
+  ['esculturas','Esculturas del Botánico', item=>item.type==='object'],
+  ['historias','Historias',item=>item.type==='story'],
+  ['recorridos','Recorridos',item=>item.type==='route'],
+];
+const tags = item=>normalize(item.categories?.join(' '));
+const profileFor = {agenda:'agenda',picada:'comprar',helado:'comprar',libros:'comprar',gastronomia:'comprar'};
+const certainty = { CONFIRMED:'Datos confirmados en la fuente', PARTIAL:'Verificación parcial', UNKNOWN:'Datos por verificar',
+  CONTRADICTED:'Las fuentes difieren', PROPOSED:'Propuesta editorial', CONFIRMED_AS_OF_REQUEST:'Calculado por el proveedor' };
+
+export function createExplore({data, items, byId, href, state, save, record, notify, getContext, setDestination, pick}) {
+  const assetMap = new Map(data.assets.map(item=>[item.id,item]));
+  const sourceMap = new Map(data.sources.map(item=>[item.id,item]));
+  const guideMap = new Map(data.botanical.map(item=>[item.id,item]));
+  const garden = byId.get('place.jardin-botanico');
+  const searches = new Map();
+  const queryIndex = new Map(items.map(item=>[item.id,normalize(itemText(item))]));
+  const sources = item=>[...new Map((item.source_ids ?? []).map(id=>[id,sourceMap.get(id)]).filter(([,src])=>src)).values()];
+  const assets = item => [...new Set([...(item.asset_ids ?? []), ...data.assets.filter(asset=>asset.related_ids?.includes(item.id)).map(asset=>asset.id)])]
+    .map(id=>assetMap.get(id)).filter(Boolean);
+
+  function smallList(ids) {
+    const records = [...new Set(ids.map(id=>byId.get(id)))].filter(Boolean);
+    return records.length ? el('ul',{class:'related'}, records.map(item=>el('li',{},link(item.title,href(item.id),'')))) : null;
+  }
+
+  function sourceList(item) {
+    const notes = sources(item);
+    const external = [...new Set([...(item.source_urls ?? []),...(item.evidence ?? []).map(entry=>entry.url)])]
+      .filter(url=>url && !notes.some(entry=>entry.url===url));
+    if (!notes.length && !external.length) return null;
+    return el('ul',{class:'related'},
+      notes.map(entry=>el('li',{},outside(entry.title,entry.url,'') ?? entry.title)),
+      external.map(url=>{const a=outside('Fuente directa',url,''); return a && el('li',{},a);}));
+  }
+
+  function card(item, level = 'h3', row = null) {
+    const eventLine = [item.date,item.start_times?.join(' y ') || item.start_time].filter(Boolean).join(' · ');
+    const distanceLine = row?.range !== null && row?.range !== undefined ? `${(row.range/1000).toLocaleString('es-AR',{maximumFractionDigits:1})} km en línea recta` : null;
+    const group = item.neighborhood || (item.type==='event' ? item.venue : '') || formats[item.type];
+    return el('article',{class:'card listing-card'},
+      paragraph(group,'eyebrow'),
+      el(level,{},link(item.title,href(item.id),'')),
+      paragraph(eventLine || (item.address && item.type==='place' ? item.address : ''),'muted'),
+      paragraph((item.summary ?? item.description ?? item.text ?? '').slice(0,170)),
+      row ? el('div',{class:'card-note'},paragraph(row.label),paragraph(distanceLine,'muted'),
+        row.travel !== null && paragraph(`${row.travel} min de caminata estimada${row.route ? ' por ruta calculada' : ' (orientativa)'}`,'muted'))
+        : item.visit_availability==='UNKNOWN' && paragraph('Apertura por confirmar','muted'));
+  }
+
+  function savedButton(item, field, addText, removeText) {
+    const has = ()=>state[field].includes(item.id);
+    const button = press(has()?removeText:addText,()=>{
+      const exists = has();
+      state[field] = exists ? state[field].filter(id=>id!==item.id) : [...state[field],item.id];
+      if (!exists) record('guardar',item.id);
+      save();
+      button.textContent = has()?removeText:addText;
+      button.setAttribute('aria-pressed',String(has()));
+      notify(has() ? 'Guardado en este dispositivo.' : 'Quitado de tu cuaderno.');
+    },'chip',{'aria-pressed':String(has())});
+    return button;
+  }
+
+  function actions(item) {
+    const address = readText(item.address);
+    const canMap = ['place','event'].includes(item.type) && (address || Array.isArray(item.coordinates));
+    const search = address ? `${address}, Buenos Aires` : Array.isArray(item.coordinates) ? item.coordinates.slice().reverse().join(',') : '';
+    const maps = search && outside('Abrir en Google Maps',`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(search)}`);
+    return el('div',{class:'actions section'},
+      canMap && press('Elegir como destino',()=>setDestination(item.id),'button primary'),
+      canMap && maps,
+      savedButton(item,'favorites','Guardar favorito','Quitar favorito'),
+      savedButton(item,'pending','Leer después','Quitar pendiente'),
+      item.type==='prompt' && press('Marcar como hecha',()=>{record('completar',item.id);notify('Consigna completada.');}));
+  }
+
+  function details(root, item, parent='explorar') {
+    if (!item) { mount(root,el('h1',{},'Ficha no disponible'),link('Volver a Explorar','#explorar')); return; }
+    const role = item.type ?? (item.location_place_id ? 'object' : '');
+    const photo = assets(item);
+    const source = sourceList(item);
+    const nearby = data.relations.filter(rel=>rel.from_id===item.id || rel.to_id===item.id)
+      .map(rel=>rel.from_id===item.id?rel.to_id:rel.from_id);
+    const related = smallList([...(item.related_ids ?? []),...nearby,
+      ...(role==='object' ? ['prompt.sculpture-gaze','prompt.viewpoint-change','place.jardin-botanico'] : [])]);
+    const status = availability({...item,type:role},getContext());
+    const summary = [item.summary,item.description,item.history,item.text,item.note,item.catalog_note].filter(Boolean);
+    mount(root,
+      link(parent==='miradas'?'Volver a Miradas':role==='object'?'Volver al Botánico':'Volver a Explorar',
+        parent==='miradas'?'#miradas':role==='object'?'#explorar/botanico':'#explorar','chip'),
+      el('div',{class:'section'},paragraph(formats[role],'eyebrow'),el('h1',{},item.title),
+        paragraph([item.venue,item.address,item.neighborhood].filter(Boolean).join(' · '),'muted')),
+      item.is_fiction && paragraph(item.fiction_label || 'Ficción para jugar','notice'),
+      el('div',{class:role==='prompt'?'panel consigna':'detail-body'},[...new Set(summary)].map(s=>String(s).split('\n').filter(Boolean).map(line=>paragraph(line)))),
+      role==='route' && paragraph(`${(item.distance_m/1000).toLocaleString('es-AR',{maximumFractionDigits:2})} km · ${Math.round(item.duration_seconds/60)} min de caminata estimada`),
+      role==='route' && link('Comparar en el mapa','#mapa'),
+      photo.length>0 && el('div',{class:'photos'},photo.map(asset=>imageAsset(asset))),
+      item.date && paragraph(`${item.date}${item.start_time ? ` · ${item.start_times?.join(' y ') ?? item.start_time}`:''}${item.end_time ? ` a ${item.end_time}`:''}`,'notice'),
+      ['place','event'].includes(role) && paragraph(status.label,'notice'),
+      paragraph(item.hours_note),
+      readText(item.price) && paragraph(`Precio · ${readText(item.price)}`),
+      paragraph(readText(item.reservation)),
+      paragraph(readText(item.access)),
+      paragraph(item.creator && `Autoría · ${Array.isArray(item.creator)?item.creator.join(', '):item.creator}`),
+      paragraph(item.observation_question), paragraph(item.location_note), paragraph(item.fiction_label), paragraph(item.material && `Material · ${item.material}`),
+      role==='object' && paragraph('Ubicación individual dentro del jardín sin verificar.','muted'),
+      role==='place' && item.coordinates == null && !normalize(item.title).includes('botanico') && paragraph('Disponible por dirección o barrio. Punto en el mapa sin verificar.','muted'),
+      item.address && actions({...item,type:role}) || actions(item),
+      related && el('section',{class:'section'},el('h2',{},'Seguir mirando'),related),
+      (source || item.status || item.coordinate_provenance || item.missing_information?.length) &&
+        labeledSummary('Fuentes y datos por verificar',source,paragraph(certainty[item.status]),
+          paragraph(item.last_verified && `Consulta de la documentación · ${item.last_verified}`),
+          paragraph(readText(item.coordinate_provenance?.precision_class),'muted'),
+          item.missing_information?.length>0 && el('ul',{},item.missing_information.map(note=>el('li',{},note)))));
+  }
+
+  function botanical(root, key) {
+    const perspective = guideMap.get(key);
+    if (perspective) {
+      mount(root,link('Volver al Botánico','#explorar/botanico','chip'),el('h1',{class:'section'},perspective.title),
+        paragraph(perspective.summary), (perspective.asset_ids ?? []).map(id=>imageAsset(assetMap.get(id))).filter(Boolean),
+        ...(perspective.sections ?? []).map(section=>el('section',{class:'panel section'},el('h2',{},section.title),
+          Array.isArray(section.text)?section.text.map(line=>paragraph(line)):paragraph(section.text),
+          section.asset_ids?.map(id=>imageAsset(assetMap.get(id))).filter(Boolean),
+          smallList(section.related_ids ?? []))),
+        smallList(perspective.related_ids ?? []),sourceList(perspective));
+      return;
+    }
+    const gardenPrompt = pick('botanico','',5).find(row=>row.item.type==='prompt')?.item;
+    mount(root,
+      link('Volver a Explorar','#explorar','chip'),el('div',{class:'section'},paragraph('Palermo · Av. Santa Fe 3951','eyebrow'),el('h1',{},'Jardín Botánico')),
+      imageAsset(data.assets.find(asset=>asset.id.includes('arcibel')),true),
+      paragraph('Un jardín dentro de la ciudad, cinco maneras de recorrerlo.'),
+      garden && actions(garden), garden && paragraph(availability(garden,getContext()).label,'notice'), paragraph(garden?.hours_note),
+      el('div',{class:'cards section'},data.botanical.map(item=>el('article',{class:'card'},el('h2',{},link(item.title,`#explorar/botanico/${encodeURIComponent(item.id)}`,'')),paragraph(item.summary)))),
+      el('div',{class:'actions'},gardenPrompt && link(gardenPrompt.title,href(gardenPrompt.id)),link('Ver las esculturas','#explorar/esculturas'),link('Ver ficha y fuentes','#explorar/ficha/place.jardin-botanico')));
+  }
+
+  function list(root, categoryId, queryValue) {
+    const saved = searches.get(categoryId) ?? {query:'', neighborhood:'', limit:18};
+    if (queryValue) saved.query=queryValue;
+    searches.set(categoryId,saved);
+    const category = categories.find(([id])=>id===categoryId);
+    const match = category?.[2] ?? (()=>true);
+    const heading = category?.[1] ?? 'Explorar';
+    const dateSort = (a,b)=>(a.date || '').localeCompare(b.date || '') || (a.start_time || '').localeCompare(b.start_time || '');
+    const pool=items.filter(match);
+    if (categoryId==='agenda') pool.sort(dateSort);
+    const neighborhoods = [...new Set(pool.map(item=>item.neighborhood).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+    const input = el('input',{id:'catalog-search',type:'search',autocomplete:'off', placeholder:'Lugar, obra, juego o dirección…'});
+    input.value = saved.query;
+    const barrio = el('select',{id:'catalog-barrio'},el('option',{value:''},'Todos los barrios'),neighborhoods.map(name=>el('option',{value:name},name)));
+    barrio.value = saved.neighborhood;
+    const results = el('div',{class:'cards'});
+    const ag = el('p',{class:'muted',role:'status'});
+    const more = press('Ver más fichas',()=>{saved.limit+=18;update(true);});
+    const controls = el('div',{class:'filters catalog-filters'},
+      el('label',{},'Buscar en el paseo',input), neighborhoods.length>0 && el('label',{},'Barrio',barrio));
+    const recType=profileFor[categoryId];
+    const rec = recType ? pick(recType,categoryId==='helado'?'helad':categoryId==='libros'?'librer':categoryId==='picada'?'picada':categoryId==='gastronomia'?'gastronom':'',3) : [];
+    const featured = el('section',{class:'section'},el('h2',{},categoryId==='agenda'?'Próximas posibilidades':'Para considerar'),
+      el('div',{class:'cards'},rec.map(row=>card(row.item,'h3',row))));
+    function update(move=false) {
+      const terms = normalize(saved.query).trim().split(/\s+/).filter(Boolean);
+      featured.hidden=terms.length>0 || Boolean(saved.neighborhood);
+      const source = terms.length ? items : pool;
+      const matches = source.filter(item=>(!saved.neighborhood || item.neighborhood===saved.neighborhood)
+        && terms.every(term=>queryIndex.get(item.id)?.includes(term)));
+      results.replaceChildren(...matches.slice(0,saved.limit).map(item=>card(item,'h3')));
+      const scope = terms.length && category ? ' · búsqueda en todo el paseo' : '';
+      ag.textContent = matches.length ? `${matches.length} ${matches.length===1?'ficha':'fichas'}${scope}` : 'No encontré fichas. Probá otro nombre o barrio.';
+      more.hidden=matches.length<=saved.limit;
+      if (move) results.children[Math.max(0,saved.limit-18)]?.querySelector('a')?.focus();
+
+    }
+    input.addEventListener('input',()=>{saved.query=input.value;saved.limit=18;update();});
+    barrio.addEventListener('change',()=>{saved.neighborhood=barrio.value;saved.limit=18;update();});
+    mount(root,el('h1',{},heading),controls,
+      el('div',{class:'filters section','aria-label':'Catálogos'},link('Todo','#explorar','chip'),
+        link('Jardín Botánico','#explorar/botanico','chip'),categories.map(([id,label])=>link(label,`#explorar/${id}`,'chip'))),
+      rec.length>0 && featured,
+      el('section',{class:'section'},el('h2',{},categoryId==='agenda'?'Programación del 5 de diciembre':'Fichas'),ag,results,more));
+    update();
+  }
+
+  return {list,botanical,details,card,smallList,savedButton};
+}

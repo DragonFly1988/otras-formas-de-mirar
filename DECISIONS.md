@@ -1,2 +1,9 @@
 # Decisiones
-La aplicación usa HTML, CSS y JavaScript sin servidor propio. Se reutilizan la infraestructura, los componentes y el flujo de publicación de la preparación técnica.
+
+- La preparación técnica aporta Leaflet local, el cálculo geométrico, el adaptador previo de rutas, el almacenamiento, pruebas y el ciclo del Service Worker. La nueva interfaz comparte un esquema público normalizado y usa navegación por fragmentos bajo la subruta de Pages.
+- Mantener los identificadores de investigación y un índice de alias. Conservar centroide y procedencia en el catálogo, y la puerta del Botánico en el recurso de rutas. Las tres capturas se recalcularon con Valhalla hacia Av. Santa Fe 3951. La consulta en línea a FOSSGIS queda a demanda.
+- Clasificar factibilidad temporal antes del ranking. Al operar sin red peatonal para una ficha, usar un tiempo orientativo y rotular la distancia geodésica. Mostrar ventanas publicadas y dudas de cupo o acceso. Respetar el cierre tras medianoche, las funciones múltiples y el margen indicado por una fuente.
+- Para cambios de hora sin acción, revisar cada cinco minutos. Dar prioridad a la estabilidad, retirando fichas sin factibilidad y esperando dos revisiones ante un candidato nuevo sustancialmente mejor. Los juegos en curso conservan su pantalla.
+- Usar una ventana de 24 horas de interacciones para el ranking local, con descartes vigentes durante la sesión en esa pestaña. Guardar el evento con precisión de minuto. La posición exacta de GPS o ingresada a mano vive en memoria. La copia GPS aproximada sólo se guarda si se elige, y vence en 24 horas.
+- Cachear en grupo obligatorio la interfaz, los datos y Leaflet. Preparar las cinco fotos como recursos opcionales para tolerar el fallo de una imagen. Recuperar fotos faltantes al consultarlas con conexión. Las teselas de terceros se consultan sólo al pedirlas.
+- Publicar mediante el flujo revisado de GitHub Actions sobre un repositorio exclusivo. Los archivos de demostración se mantienen como fixtures para regresión local y quedan fuera del artefacto de publicación de v1.0.0.

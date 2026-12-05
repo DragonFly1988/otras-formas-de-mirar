@@ -11,6 +11,7 @@ const types = {
   '.map': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 export function createStaticServer({ root = fileURLToPath(new URL('../web/', import.meta.url)), prefix = '/otras-formas-de-mirar/' } = {}) {

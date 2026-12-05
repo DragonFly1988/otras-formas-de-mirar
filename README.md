@@ -1,7 +1,12 @@
 # Otras formas de mirar
-Paseo urbano para Buenos Aires con cinco espacios. La aplicación vive en `web/` y se publica como sitio estático mediante GitHub Pages.
 
-Desarrollo local con Node.js 22 o posterior.
+[Abrí el paseo](https://dragonfly1988.github.io/otras-formas-de-mirar/) desde Android o desde otro navegador. Inicio reúne propuestas según la hora de Buenos Aires. Mapa ofrece tres caminatas guardadas y permite elegir un origen o destino. Explorar, Miradas y Juegos abren el catálogo, las consignas y las partidas. Tu cuaderno guarda favoritos, fichas pendientes y un registro que se puede exportar o eliminar en el dispositivo.
+
+Para usar el contenido sin conexión, abrí el sitio con internet hasta que el pie indique que la copia está disponible. Las consultas de calles, rutas nuevas y Google Maps usan servicios externos y se inician con un control explícito.
+
+## Desarrollo
+
+Usá Node.js 22 o posterior. GitHub Pages publica una aplicación estática, en la subruta del repositorio.
 
 ```sh
 npm ci
@@ -11,4 +16,6 @@ npm run check
 npm test
 ```
 
-La dirección local es http://127.0.0.1:4173/otras-formas-de-mirar/.
+La dirección local es [http://127.0.0.1:4173/otras-formas-de-mirar/](http://127.0.0.1:4173/otras-formas-de-mirar/). El [flujo de Pages](.github/workflows/pages.yml) publica desde `main` mediante ejecución manual. Los prototipos de infraestructura están disponibles en el entorno local para regresión.
+
+Para incorporar una edición revisada de los datos, ejecutá `python -X utf8 tools/import-research.py RUTA_FASE_1 RUTA_FASE_1B` con los paquetes extraídos fuera del repositorio. Revisá el diff, las atribuciones y los límites de precaché. Consultá [calidad de datos](DATA_QUALITY.md) y [decisiones](DECISIONS.md).

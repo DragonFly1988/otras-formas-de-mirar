@@ -1,2 +1,17 @@
 # Calidad de datos
-La primera entrega utiliza una referencia oficial para la entrada del Jardín Botánico. El equipo de implementación conserva los paquetes de investigación fuera del repositorio público.
+
+El catálogo público enlaza 162 lugares (21 con punto y 141 sin coordenadas), 11 eventos, 26 esculturas, 16 juegos, 111 tarjetas jugables, 49 consignas, 15 relatos, 128 relaciones, cinco perspectivas del Botánico y cinco fotografías documentales. El recuento de lugares resuelve duplicados por ID y sucursal. Los alias preservan los identificadores de origen.
+
+Los 71 candidatos comerciales conservan referencias recuperadas de informes y una etiqueta de disponibilidad desconocida. Los horarios de una muestra provienen de fuentes publicadas. El catálogo también reintegra las opciones de Museo Perlotti, Arte Decorativo, Casa Yrurtia, Centro Cultural Borges y Palacio Libertad.
+
+El campo `coordinates` conserva [longitud, latitud] con procedencia. Para las caminatas, el punto usado es el nodo de la puerta principal. Los casos desconocidos se conservan sin punto. Las rutas son derivadas de la red OpenStreetMap y llevan atribución a sus colaboradores. [Licencia y atribución OpenStreetMap](https://www.openstreetmap.org/copyright) · [Acceso oficial](https://www.argentina.gob.ar/node/439817) · [Puerta cartografiada](https://www.openstreetmap.org/node/3237239994)
+
+| Ruta guardada | Red peatonal | Diferencia con la directa |
+| --- | --- | --- |
+| Directa | 4,48 km · 56 min | Base |
+| Vía Xul Solar | 4,60 km · 58 min | +122 m · +2 min |
+| Vía Reale | 5,35 km · 68 min | +872 m · +12 min |
+
+Cada imagen incluye autor, licencia o declaración de derechos, enlace al original, tratamiento y descripción. La foto atribuida a la categoría «Flor Indígena» advierte la identificación tentativa. Los relatos ficticios se etiquetan y se muestran con opción de revelar al jugar.
+
+Se revisaron antes de la publicación el material estructurado, el índice Git y la lista del artefacto. El importador conserva los paquetes fuente en el entorno local. El repositorio publica sólo datos depurados, fotografías autorizadas, código, pruebas y notas técnicas.

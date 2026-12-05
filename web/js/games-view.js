@@ -1,0 +1,414 @@
+const types = {
+  observation: { title: 'Mirar alrededor', detail: 'El lugar que tengan delante sirve de tablero.' },
+  creation: { title: 'Inventar juntos', detail: 'Completen la consigna con una interpretación propia.' },
+  answers: { title: 'Resolver y revelar', detail: 'Guarden la respuesta hasta que estén listos para verla.' },
+};
+
+const preparedMechanics = new Set(['lateral_logic', 'cultural_quiz', 'timeline_ordering', 'true_fiction_deduction']);
+const creativeGames = new Set(['game.two-views', 'game.crossed-interpretations', 'game.imaginary-museum',
+  'game.impossible-city', 'game.invisible-connection', 'game.gentle-anachronism', 'game.word-association']);
+
+const openRounds = {
+  'game.two-views': ['Busquen una forma extraña en un objeto corriente.', 'Elijan una escena que pueda cambiar de género con un solo detalle.'],
+  'game.secret-frame': ['Encuadren algo fácil de pasar por alto por su tamaño.', 'Busquen un borde, una sombra o un reflejo que una dos cosas.', 'Elijan un encuadre donde importe lo que queda fuera.'],
+  'game.crossed-interpretations': ['Encuentren un detalle que les sugiera la palabra «espera».', 'Elijan un sitio donde dos materiales hagan de frontera.', 'Busquen una forma cuyo eco esté en otro lugar.'],
+  'game.imaginary-museum': ['¿Qué objetos entrarían en un museo del tiempo?', 'Inventen una colección que alguien podría descubrir bajo la vereda.', 'Imaginen una sala dedicada a objetos sin una función reconocible.'],
+  'game.impossible-city': ['Inventen una regla que explique las sombras de esta cuadra.', 'Propongan un mundo donde las fachadas cambien según quién las mire.', 'Imaginen que la ciudad recibe mensajes a través de sus veredas.'],
+  'game.invisible-connection': ['Elijan un objeto situado muy cerca y otro que se vea al fondo.', 'Conecten un detalle natural con uno fabricado.', 'Unan dos formas que a primera vista no tengan nada en común.'],
+  'game.form-infiltrator': ['Elijan una regla que tenga que ver con ángulos.', 'Prueben una regla sobre repetición o simetría.', 'Elijan una regla que dependa del lugar desde donde miran.'],
+  'game.five-clues': ['Elijan un objeto visible que tenga una superficie interesante.', 'Busquen un detalle a la altura de los ojos.', 'Elijan un objeto que proyecte o reciba una sombra.'],
+  'game.gentle-anachronism': ['Elijan un objeto de uso corriente e imaginen cómo lo describirían hace cien años.', 'Imaginen que alguien llega del futuro y desconoce el uso de este objeto.', 'Elijan dos épocas y ensayen qué nombre habría recibido el mismo objeto en cada una.'],
+  'game.abstract-description': ['Describan una forma a través de su relación con las cosas vecinas.', 'Elijan una textura que se pueda describir sin tocarla.', 'Describan un detalle del paisaje como si fuese un movimiento.'],
+};
+
+function make(tag, value, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value) node.textContent = value;
+  return node;
+}
+
+function button(label, action, target, primary) {
+  const node = make('button', label, primary ? 'button games-button games-primary' : 'button games-button');
+  node.type = 'button';
+  if (target) node.dataset.gameFocus = target;
+  node.addEventListener('click', action);
+  return node;
+}
+
+function text(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+function duration(game) {
+  const min = game.duration_minutes?.min;
+  const max = game.duration_minutes?.max;
+  if (!min && !max) return '';
+  return min && max && min !== max ? min + '–' + max + ' min' : (min ?? max) + ' min';
+}
+
+function details(label, content) {
+  const node = make('details', null, 'game-details');
+  node.append(make('summary', label), ...content);
+  return node;
+}
+
+function gameRules(game) {
+  const instructions = make('ol', null, 'game-instructions');
+  for (const rule of game.rules ?? []) instructions.append(make('li', rule));
+  return details('Reglas del juego', [
+    instructions,
+    ...[game.materials, game.safety].filter(Boolean).map((note) => make('p', note, 'game-note')),
+  ]);
+}
+
+function safeURL(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function sourceLinks(ids, sources) {
+  const list = make('ul', null, 'game-sources');
+  for (const id of new Set(ids)) {
+    const source = sources.get(id);
+    const address = safeURL(source?.url);
+    if (!address) continue;
+    const item = make('li');
+    const link = make('a', source.title || 'Consultar fuente');
+    link.href = address;
+    link.rel = 'noopener noreferrer';
+    link.target = '_blank';
+    item.append(link);
+    list.append(item);
+  }
+  return list.childElementCount ? list : null;
+}
+
+function syntheticRounds(game) {
+  const settings = openRounds[game.id]?.length ? openRounds[game.id] : [game.summary || game.rules?.[0]];
+  return settings.map((prompt, index) => ({
+    id: game.id + '-ronda-' + (index + 1),
+    title: settings.length > 1 ? 'Elegir qué mirar' : game.title,
+    prompt,
+    steps: game.rules,
+  }));
+}
+
+function gameGroup(game, authored) {
+  if (authored.some((round) => preparedMechanics.has(round.mechanic))) return 'answers';
+  return creativeGames.has(game.id) ? 'creation' : 'observation';
+}
+
+function roundScore(value) {
+  let number = 0;
+  for (const char of value) number = (Math.imul(number, 31) + char.charCodeAt(0)) >>> 0;
+  return number;
+}
+
+function initialTimeline(round) {
+  if (round.timeline_options?.length > 1) return [...round.timeline_options].reverse();
+  if (round.mechanic !== 'timeline_ordering') return [];
+  const options = round.prompt.match(/[^;:]+?\(\d{4}\)/g);
+  return options?.length >= 3 ? options.map((value) => value.trim()).reverse() : [];
+}
+
+function choiceCard(story, ui) {
+  const label = make('label', null, 'game-choice');
+  const input = make('input');
+  input.type = 'radio';
+  input.name = 'candidate-story';
+  input.value = story.id;
+  input.checked = ui.story === story.id;
+  input.addEventListener('change', () => { ui.story = story.id; });
+  label.append(input, make('span', story.text || story.title));
+  if (ui.answer) {
+    const kind = make('span', story.is_fiction ? 'Ficción' : 'Relato documentado', 'chip game-story-kind');
+    label.append(kind);
+    input.disabled = true;
+  }
+  return label;
+}
+
+function renderStory(round, stories, sources, ui) {
+  const choices = (round.story_options ?? [])
+    .map((entry) => stories.get(entry.story_id)).filter(Boolean)
+    .sort((a, b) => roundScore(a.id + round.id) - roundScore(b.id + round.id));
+  if (choices.length < 2) return make('p', 'Faltan tarjetas para jugar esta ronda.');
+  const field = make('fieldset', null, 'game-story');
+  field.append(make('legend', '¿Qué relato eligen?'), make('p', 'Las tarjetas de esta ronda mezclan hechos y ficción.', 'game-note'));
+  choices.forEach((story) => field.append(choiceCard(story, ui)));
+  if (ui.answer) {
+    const answer = stories.get(round.answer);
+    if (answer) {
+      if (ui.story) field.append(make('p', ui.story === answer.id
+        ? 'Eligieron el relato documentado.' : 'Otra tarjeta era la documentada.'));
+      const links = sourceLinks([...(answer.source_ids ?? []), ...(round.source_ids ?? [])], sources);
+      if (links) field.append(links);
+    }
+  }
+  return field;
+}
+
+function renderTimeline(ui, render) {
+  const list = make('ol', null, 'game-timeline');
+  ui.timeline.forEach((value, index, choices) => {
+    const row = make('li');
+    row.append(make('span', value));
+    if (!ui.answer) {
+      const controls = make('span', null, 'game-timeline-controls');
+      for (const [name, offset] of [['Subir', -1], ['Bajar', 1]]) {
+        const target = index + offset;
+        const focus = 'timeline-' + target + '-' + offset;
+        const move = button(name, () => {
+          [ui.timeline[index], ui.timeline[target]] = [ui.timeline[target], ui.timeline[index]];
+          const keepDirection = target + offset >= 0 && target + offset < choices.length;
+          render(keepDirection ? focus : 'timeline-' + target + '-' + (-offset));
+        }, 'timeline-' + index + '-' + offset);
+        move.disabled = target < 0 || target >= choices.length;
+        move.setAttribute('aria-label', name + ' «' + value + '»');
+        controls.append(move);
+      }
+      row.append(controls);
+    }
+    list.append(row);
+  });
+  return list;
+}
+
+export function createGamesView({ data, state, save, record, notify }) {
+  const games = new Map((data.games ?? []).map((game) => [game.id, game]));
+  const authored = new Map();
+  const allRounds = new Map();
+  for (const round of data.game_content ?? []) {
+    const group = authored.get(round.game_id) ?? [];
+    group.push(round);
+    authored.set(round.game_id, group);
+    allRounds.set(round.id, round);
+  }
+  const stories = new Map((data.stories ?? []).map((story) => [story.id, story]));
+  const sources = new Map((data.sources ?? []).map((source) => [source.id, source]));
+  const updates = new Map();
+  const gameModes = new Map();
+  let report = null;
+  let filter = null;
+
+  function stored() {
+    if (!state.gamesProgress || typeof state.gamesProgress !== 'object' || Array.isArray(state.gamesProgress)) {
+      state.gamesProgress = {};
+    }
+    return state.gamesProgress;
+  }
+
+  function listGames(container) {
+    const cover = make('section', null, 'game-cover');
+    cover.append(make('h1', 'Juegos'), make('p', 'Para dos, a pie o en una pausa.'));
+    const filters = make('div', null, 'games-filters');
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', 'Tipo de juego');
+    for (const [key, label] of [[null, 'Todos'], ...Object.entries(types).map(([key, kind]) => [key, kind.title])]) {
+      const control = button(label, () => {
+        filter = key;
+        render(container);
+        container.querySelector('[aria-pressed="true"]')?.focus();
+      });
+      control.setAttribute('aria-pressed', String(filter === key));
+      filters.append(control);
+    }
+    cover.append(filters);
+    container.append(cover);
+    for (const [key, kind] of Object.entries(types)) {
+      if (filter && key !== filter) continue;
+      const matching = Array.from(games.values()).filter((game) => gameGroup(game, authored.get(game.id) ?? []) === key);
+      if (!matching.length) continue;
+      const group = make('section', null, 'game-group');
+      group.append(make('h2', kind.title), make('p', kind.detail, 'game-note'));
+      const cards = make('ul', null, 'game-list');
+      for (const game of matching) {
+        const item = make('li');
+        const link = make('a', null, 'game-card');
+        link.href = '#juegos/' + encodeURIComponent(game.id);
+        link.append(make('h3', game.title));
+        if (game.summary) link.append(make('p', game.summary));
+        const badge = stored()[game.id] ? 'Continuar partida' : duration(game);
+        if (badge) link.append(make('span', badge, 'game-note'));
+        item.append(link);
+        cards.append(item);
+      }
+      group.append(cards);
+      container.append(group);
+    }
+  }
+
+  function modeControl(mode, update, gameTitle) {
+    const label = make('label', null, 'game-mode');
+    label.append(make('span', 'Modo de juego'));
+    const select = make('select');
+    select.setAttribute('aria-label', 'Modo de juego: ' + gameTitle);
+    select.append(new Option('Por turnos', 'turnos'), new Option('En cooperación', 'cooperativo'));
+    select.value = mode;
+    select.addEventListener('change', () => update(select.value));
+    label.append(select);
+    return label;
+  }
+
+  function render(container, selectedId = null) {
+    container.replaceChildren();
+    if (!selectedId) return listGames(container);
+    const directRound = allRounds.get(selectedId);
+    const game = games.get(directRound?.game_id ?? selectedId);
+    const back = make('a', 'Todos los juegos', 'game-back');
+    back.href = '#juegos';
+    container.append(back);
+    if (!game) {
+      container.append(make('h1', 'Juego no disponible'));
+      return;
+    }
+
+    const sourceRounds = authored.get(game.id) ?? [];
+    const rounds = sourceRounds.length && game.id !== 'game.two-views'
+      ? sourceRounds : [...syntheticRounds(game), ...sourceRounds];
+    const targetIndex = directRound ? rounds.findIndex((round) => round.id === directRound.id) : 0;
+    const saved = stored()[game.id];
+    const hasSession = Number.isInteger(saved?.index) && Boolean(rounds[saved.index]);
+    const index = directRound ? (saved?.entry === selectedId && hasSession ? saved.index : targetIndex) : (hasSession ? saved.index : 0);
+    const active = hasSession && saved.index === index;
+    const current = rounds[index];
+    const heading = make('h1', directRound ? directRound.title : game.title);
+    heading.tabIndex = -1;
+    container.append(heading);
+
+    function redraw(focus) {
+      render(container, selectedId);
+      if (focus) container.querySelector('[data-game-focus="' + focus + '"]')?.focus();
+    }
+
+    if (!active) {
+      if (!directRound && game.summary) container.append(make('p', game.summary, 'game-lede'));
+      if (directRound) container.append(make('p', directRound.prompt, 'game-prompt'));
+      const kind = types[gameGroup(game, sourceRounds)];
+      container.append(make('p', [kind.title, duration(game)].filter(Boolean).join(' · '), 'game-note'));
+      if (!directRound) {
+        if (game.fiction_label && game.id !== 'game.documented-or-fiction') container.append(make('p', game.fiction_label, 'game-note'));
+        if (game.rules?.length) container.append(gameRules(game));
+      }
+      const finished = make('p', report?.id === selectedId ? report.label : '', 'game-message');
+      if (finished.textContent) container.append(finished);
+      const actions = make('div', null, 'game-actions');
+      actions.append(modeControl(gameModes.get(game.id) ?? 'turnos', (mode) => gameModes.set(game.id, mode), game.title));
+      actions.append(button('Empezar', () => {
+        report = null;
+        stored()[game.id] = { index, entry: directRound ? selectedId : null, mode: gameModes.get(game.id) ?? 'turnos', turn: 'A' };
+        updates.delete(game.id);
+        save();
+        record('iniciar-juego', game.id);
+        redraw('round');
+      }, 'start', true));
+      container.append(actions);
+      return;
+    }
+
+    const card = make('article', null, 'game-round');
+    const attendance = saved.mode === 'cooperativo' ? 'En cooperación' : 'Turno ' + saved.turn;
+    const roundLabel = make('p', directRound ? '' : ('Ronda ' + (index + 1) + ' de ' + rounds.length), 'game-round-label');
+    const roundHeading = make('h2', directRound ? 'Consigna' : current.title);
+    roundHeading.tabIndex = -1;
+    roundHeading.dataset.gameFocus = 'round';
+    if (roundLabel.textContent) card.append(roundLabel);
+    card.append(roundHeading, make('p', attendance, 'game-turn'));
+
+    let ui = updates.get(game.id);
+    if (ui?.id !== current.id) {
+      ui = { id: current.id, hints: 0, answer: false, step: 0, timeline: initialTimeline(current), story: null };
+      updates.set(game.id, ui);
+    }
+
+    card.append(make('p', ui.timeline.length ? 'Ordenen los hitos del más antiguo al más reciente.' : current.prompt, 'game-prompt'));
+
+    if (current.is_fiction) card.append(make('p', current.fiction_label || 'Ficción', 'chip game-story-kind'));
+    if (current.mechanic === 'true_fiction_deduction') card.append(renderStory(current, stories, sources, ui));
+    if (ui.timeline.length) card.append(renderTimeline(ui, redraw));
+
+    if (current.steps?.length) {
+      const guide = make('div', null, 'game-step');
+      guide.append(make('p', current.steps[ui.step]));
+      if (ui.step < current.steps.length - 1) guide.append(button('Siguiente paso', () => {
+        ui.step++;
+        const nextAction = index < rounds.length - 1 && !directRound ? 'next' : 'finish';
+        redraw(ui.step < current.steps.length - 1 ? 'steps' : nextAction);
+      }, 'steps'));
+      card.append(guide);
+    }
+
+    const hints = current.hints ?? [];
+    if (ui.hints) {
+      const list = make('ol', null, 'game-hints');
+      for (const hint of hints.slice(0, ui.hints)) list.append(make('li', hint));
+      card.append(list);
+    }
+
+    const responses = make('div', null, 'game-response-actions');
+    if (ui.hints < hints.length) responses.append(button('Revelar pista', () => {
+      ui.hints++;
+      redraw(ui.hints < hints.length ? 'hint' : 'answer');
+      notify('Pista revelada.');
+    }, 'hint'));
+
+    if (current.answer || current.explanation) {
+      const label = preparedMechanics.has(current.mechanic) ? 'respuesta' : 'cierre';
+      responses.append(button((ui.answer ? 'Ocultar ' : 'Revelar ') + label, () => {
+        ui.answer = !ui.answer;
+        redraw('answer');
+        notify(ui.answer ? 'Se reveló el cierre de la ronda.' : 'Se ocultó el cierre de la ronda.');
+      }, 'answer'));
+    }
+
+    if (responses.childElementCount) card.append(responses);
+    if (ui.answer && current.mechanic !== 'true_fiction_deduction') {
+      const result = make('section', null, 'game-reveal');
+      result.append(make('h3', preparedMechanics.has(current.mechanic) ? 'La respuesta' : 'Para cerrar'));
+      if (text(current.answer)) result.append(make('p', current.answer));
+      if (text(current.explanation) && current.mechanic !== 'integrated_photo_prompt') result.append(make('p', current.explanation));
+      const links = sourceLinks(current.source_ids ?? [], sources);
+      if (links) result.append(links);
+      card.append(result);
+    }
+    container.append(card);
+
+    const actions = make('div', null, 'game-actions');
+    if (index < rounds.length - 1 && !directRound) actions.append(button('Siguiente ronda', () => {
+      saved.index++;
+      if (saved.mode !== 'cooperativo') saved.turn = saved.turn === 'A' ? 'B' : 'A';
+      save();
+      redraw('round');
+    }, 'next', true));
+    actions.append(button('Terminar partida', () => end(true), 'finish', index === rounds.length - 1 || directRound));
+    if (saved.mode !== 'cooperativo') actions.append(button('Cambiar turno', () => {
+      saved.turn = saved.turn === 'A' ? 'B' : 'A';
+      save();
+      redraw('turn');
+      notify('Turno ' + saved.turn + '.');
+    }, 'turn'));
+
+    function end(completed) {
+      delete stored()[game.id];
+      updates.delete(game.id);
+      save();
+      record('finalizar-juego', game.id);
+      if (completed) record('completar', directRound?.id ?? game.id);
+      const label = completed ? 'Partida terminada.' : 'Salieron de la partida.';
+      report = { id: selectedId, label };
+      redraw('start');
+      notify(label);
+    }
+
+    actions.append(button('Salir de la partida', () => end(false), 'exit'));
+    container.append(actions);
+    if (game.rules?.length && !directRound) container.append(gameRules(game));
+  }
+
+  return { render };
+}

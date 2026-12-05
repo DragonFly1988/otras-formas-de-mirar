@@ -1,0 +1,140 @@
+.ofdm-map-controls {
+  display: grid;
+  gap: .85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+}
+.ofdm-map-controls .actions {
+  align-items: stretch;
+}
+.ofdm-map-location {
+  font-weight: 700;
+}
+.ofdm-map-check {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .55rem;
+  margin-top: .65rem;
+  font-size: .9rem;
+}
+.ofdm-map-check input {
+  width: 1.12rem;
+  height: 1.12rem;
+  flex: 0 0 1.12rem;
+  accent-color: var(--accent);
+}
+.ofdm-map-manual {
+  border-top: 1px solid var(--edge);
+}
+.ofdm-map-manual summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: .65rem;
+}
+.ofdm-map-coordinates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+.ofdm-map-form {
+  display: grid;
+  gap: .6rem;
+  margin-top: .7rem;
+}
+.ofdm-map-hint {
+  font-size: .9rem;
+}
+.ofdm-map-destination label select, .ofdm-map-panel select, .ofdm-route-panel select, .ofdm-map-manual input {
+  margin-top: .25rem;
+}
+.ofdm-map-panel label, .ofdm-route-panel label {
+  width: min(100%, 22rem);
+}
+.ofdm-map-panel label {
+  margin-top: .65rem;
+}
+.ofdm-map-canvas {
+  position: relative;
+  isolation: isolate;
+  height: clamp(16rem, 52vw, 25rem);
+  margin-top: .8rem;
+  border: 1px solid var(--edge);
+  border-radius: .65rem;
+  background-color: var(--wash);
+  background-image: linear-gradient(90deg, color-mix(in srgb,var(--accent) 12%,transparent) 1px, transparent 1px), linear-gradient(color-mix(in srgb,var(--accent) 12%,transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.ofdm-map-canvas .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.ofdm-map-canvas .leaflet-control-scale-line {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--edge);
+}
+.ofdm-route-line, .ofdm-map-point, .ofdm-map-origin, .ofdm-map-stop, .ofdm-map-destination-pin {
+  stroke: var(--accent);
+}
+.ofdm-map-point {
+  fill: var(--surface);
+}
+.ofdm-map-origin {
+  fill: var(--accent);
+}
+.ofdm-map-destination-pin, .ofdm-map-stop {
+  fill: var(--highlight);
+}
+.ofdm-map-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .35rem .8rem;
+  margin-top: .25rem;
+  font-size: .86rem;
+}
+.ofdm-map-credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .15rem .8rem;
+}
+.ofdm-map-tiles {
+  margin-top: .5rem;
+}
+.ofdm-route-options {
+  display: grid;
+  gap: .5rem;
+}
+.ofdm-route-option {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+.ofdm-route-option[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--wash);
+}
+.ofdm-point-list {
+  display: grid;
+  gap: .45rem;
+  padding: 0;
+  list-style: none;
+}
+.ofdm-point-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .4rem 1rem;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: .45rem;
+}
+.ofdm-point-list button {
+  justify-content: flex-start;
+  text-align: start;
+}
