@@ -38,6 +38,19 @@ const featuredStops = {
   insolito: ['place.museo-xul-solar'],
 };
 const categories = { all: 'Todos los puntos', curiosidades: 'Curiosidades', comercios: 'Comercios', eventos: 'Eventos', arte: 'Arte y arquitectura' };
+const pinStyles = {
+  origin: ['A', 'Partida'], gps: ['◎', 'Estás acá'], destination: ['B', 'Destino'],
+  stop: ['★','Parada'], discovery: ['✦','En el recorrido'],
+  curiosidades: ['◆','Curiosidad'], comercios: ['■','Comercio'],
+  eventos: ['●','Agenda'], arte: ['▲','Arte'], all: ['·','Lugar'],
+};
+
+function pinBadge(kind) {
+  const badge=element('span',pinStyles[kind][0],`map-pin pin-${kind}`);
+  badge.setAttribute('aria-hidden','true');
+  return badge;
+}
+
 const formatKm = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
 const formatM = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
 const km = metres => formatKm.format(metres / 1000) + ' km';
@@ -222,8 +235,8 @@ export function createMapView({ data, walking: initialWalking, state, save, open
   let walkingPromise;
   let activeMap;
   let layer;
-  let originMarker;
   let unsubscribeTracking;
+  let stopNetworkUpdates;
   let category = Object.hasOwn(categories, state.mapCategory) ? state.mapCategory : 'all';
   let profile = Object.hasOwn(profiles, state.walkingProfile) ? state.walkingProfile : 'directo';
   let selectedRouteId = state.activeRoute?.id ?? state.walkingRoute;
@@ -253,13 +266,14 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     routing = false;
     unsubscribeTracking?.();
     unsubscribeTracking = null;
-    originMarker = null;
+    stopNetworkUpdates?.();
+    stopNetworkUpdates = null;
     activeMap?.remove();
     activeMap = null;
     layer = null;
   }
 
-  function render(container) {
+  function render(container, shortcut) {
     destroy();
     const current = generation;
     const activeOrigin = () => state.location || { ...mapCoordinates(plaza), label: plaza.title, kind: 'public', id: plaza.id };
@@ -269,7 +283,9 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     const title = element('h1', 'Mapa');
     const controls = element('div', '', 'ofdm-map-controls');
     const originPanel = element('section', '', 'panel');
-    originPanel.append(element('h2', 'Punto de partida'));
+    const originHeading=element('h2', 'Punto de partida');
+    originHeading.tabIndex=-1;
+    originPanel.append(originHeading);
     const originSummary = element('p', '', 'ofdm-map-location');
     const originError = element('p', '', 'muted');
     originError.setAttribute('role', 'status');
@@ -360,7 +376,9 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     originPanel.append(manual);
 
     const destinationPanel = element('section', '', 'panel ofdm-map-destination');
-    destinationPanel.append(element('h2', 'Destino'));
+    const destinationHeading=element('h2', 'Destino');
+    destinationHeading.tabIndex=-1;
+    destinationPanel.append(destinationHeading);
     const selector = selectField(
       'Elegí un destino',
       publicPoints.filter(place => place.id !== plaza.id).map(place => [place.id, place.title + (place.neighborhood ? ' · ' + place.neighborhood : '')]),
@@ -400,11 +418,24 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     const credit = element('span', '', 'ofdm-map-credit');
     credit.append(tileAttribution, link('Avisar de un error en el mapa', 'https://www.openstreetmap.org/fixthemap'));
     caption.append(mapMode, credit);
-    const showStreets = action('Ver calles en línea', toggleStreets);
+    const showStreets = action('Ver calles en línea', toggleStreets,'button primary');
+    showStreets.setAttribute('aria-pressed','false');
     const tileHint = element('span', 'OpenStreetMap recibe el área que estás viendo.', 'muted ofdm-map-hint');
     const tileActions = element('div', '', 'actions ofdm-map-tiles');
     tileActions.append(showStreets, tileHint);
-    mapPanel.append(mapElement, caption, tileActions, pointFilter.field);
+    const routeStrip=element('div','','map-trip');
+    const routeOrigin=element('div','','map-trip-point');
+    const routeEnd=element('div','','map-trip-point');
+    routeStrip.append(routeOrigin,routeEnd);
+    const legend=element('details','','map-legend');
+    const symbols=element('ul');
+    for (const kind of ['gps','discovery','stop','curiosidades','comercios','eventos','arte']) {
+      const item=element('li');
+      item.append(pinBadge(kind),pinStyles[kind][1]);
+      symbols.append(item);
+    }
+    legend.append(element('summary','Referencias del mapa'),symbols);
+    mapPanel.append(tileActions,mapElement,routeStrip,caption,legend,pointFilter.field);
 
     const routePanel = element('section', '', 'panel ofdm-route-panel section');
     routePanel.append(element('h2', 'Recorridos a pie'));
@@ -442,11 +473,15 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     nearby.append(listTitle, listExplanation, pointsList);
 
     container.replaceChildren(title, mapPanel, controls, routePanel, nearby);
+    let drawPins;
+    let pinLayer;
     const leaflet = globalThis.L;
     if (leaflet) {
-      activeMap = leaflet.map(mapElement, { scrollWheelZoom: false, zoomAnimation: false, tapHold: false, attributionControl: false });
+      activeMap = leaflet.map(mapElement, { scrollWheelZoom: false, zoomAnimation: false, tapHold: false, attributionControl: false, zoomSnap: .5 });
       leaflet.control.scale({ imperial: false, maxWidth: 95 }).addTo(activeMap);
       layer = leaflet.layerGroup().addTo(activeMap);
+      pinLayer = leaflet.layerGroup().addTo(activeMap);
+      activeMap.on('moveend',()=>drawPins?.());
     } else {
       mapElement.hidden = true;
       tileActions.hidden = true;
@@ -454,11 +489,24 @@ export function createMapView({ data, walking: initialWalking, state, save, open
 
     let routeRequestOptions = null;
     let tileLayer;
+    function updateStreetButton() {
+      if (!navigator.onLine) hideStreets();
+      showStreets.disabled=!navigator.onLine;
+      tileHint.textContent=navigator.onLine?'OpenStreetMap recibe el área visible.':'Sin conexión · mapa esquemático disponible.';
+    }
+    addEventListener('online',updateStreetButton);
+    addEventListener('offline',updateStreetButton);
+    stopNetworkUpdates=()=>{
+      removeEventListener('online',updateStreetButton);
+      removeEventListener('offline',updateStreetButton);
+    };
+    updateStreetButton();
 
     function hideStreets() {
       tileLayer?.remove();
       tileLayer = null;
       showStreets.textContent = 'Ver calles en línea';
+      showStreets.setAttribute('aria-pressed','false');
       mapMode.textContent = 'Mapa esquemático · Norte arriba';
     }
 
@@ -475,6 +523,7 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       tileLayer = base;
       tileLayer.addTo(activeMap);
       showStreets.textContent = 'Volver al mapa esquemático';
+      showStreets.setAttribute('aria-pressed','true');
       mapMode.textContent = 'Calles de OpenStreetMap · Norte arriba';
     }
 
@@ -554,11 +603,6 @@ export function createMapView({ data, walking: initialWalking, state, save, open
 
     function showMap(origin, destination, geometry, pins, stops, movement) {
       if (!activeMap) return;
-      if (movement && originMarker) {
-        originMarker.setLatLng(toLeaflet(origin));
-        originMarker.setTooltipContent(element('span', origin.label));
-        return;
-      }
       layer.clearLayers();
       const drawn = [];
       if (geometry?.length > 1) {
@@ -566,28 +610,48 @@ export function createMapView({ data, walking: initialWalking, state, save, open
         path.addTo(layer);
         drawn.push(...geometry.map(toLeaflet));
       }
-      function marker(location, title, className, id) {
-        const pin = leaflet.circleMarker(toLeaflet(location), { radius: id ? 5 : 8, className, weight: 2, fillOpacity: 1 });
-        pin.bindTooltip(element('span', title));
-        if (id) pin.on('click', () => open(id));
-        pin.addTo(layer);
+      function marker(location, title, kind, id, target=layer) {
+        const size=['origin','gps','destination','stop'].includes(kind) ? 26 : kind==='discovery' ? 22 : 16;
+        const pin=leaflet.marker(toLeaflet(location),{
+          icon:leaflet.divIcon({className:'map-pin-wrapper',html:pinBadge(kind),iconSize:[size,size]}),
+          keyboard:false,interactive:Boolean(id),zIndexOffset:size*10,
+        });
+        pin.bindTooltip(element('span',title));
+        if (id) pin.on('click',()=>open(id));
+        pin.addTo(target);
         return pin;
       }
-      for (const { place, coords } of pins) marker(coords, place.title, 'ofdm-map-point', place.id);
-      for (const stop of stops) {
-        const coords = mapCoordinates(stop, walking?.access);
-        if (coords) marker(coords, stop.title, 'ofdm-map-stop', stop.id);
-      }
-      originMarker = marker(origin, origin.label, 'ofdm-map-origin');
+      const anchors=[origin];
+      const destinationPoint=mapCoordinates(destination,walking?.access);
+      if (destinationPoint) anchors.push(destinationPoint);
+      const stopPoints=stops.map(stop=>({stop,coords:mapCoordinates(stop,walking?.access)})).filter(entry=>entry.coords);
+      anchors.push(...stopPoints.map(entry=>entry.coords));
+      drawPins=()=>{
+        pinLayer.clearLayers();
+        const occupied=anchors.map(coords=>activeMap.latLngToContainerPoint(toLeaflet(coords)));
+        const size=activeMap.getSize();
+        const spacing=category==='all' ? 27 : 18;
+        for (const {place,coords,kind} of pins) {
+          const pixel=activeMap.latLngToContainerPoint(toLeaflet(coords));
+          if (pixel.x<5 || pixel.y<5 || pixel.x>size.x-5 || pixel.y>size.y-5) continue;
+          if (occupied.some(other=>pixel.distanceTo(other)<spacing)) continue;
+          occupied.push(pixel);
+          marker(coords,place.title,kind,place.id,pinLayer);
+        }
+      };
+      for (const {stop,coords} of stopPoints) marker(coords,stop.title,'stop',stop.id);
+      marker(origin,origin.label,origin.kind==='gps'?'gps':'origin');
       drawn.push(toLeaflet(origin));
-      const place = mapCoordinates(destination, walking?.access);
-      if (place) {
-        marker(place, destination.title, 'ofdm-map-destination-pin');
-        drawn.push(toLeaflet(place));
+      if (destinationPoint) {
+        marker(destinationPoint,destination.title,'destination');
+        drawn.push(toLeaflet(destinationPoint));
       }
-      if (drawn.length === 1) drawn.push(...pins.slice(0, 5).map(({ coords }) => toLeaflet(coords)));
-      if (drawn.length > 1) activeMap.fitBounds(drawn, { animate: false, maxZoom: 16, padding: [20, 20] });
-      else activeMap.setView(toLeaflet(origin), 15, { animate: false });
+      if (!movement) {
+        if (drawn.length===1) drawn.push(...pins.slice(0,5).map(({coords})=>toLeaflet(coords)));
+        if (drawn.length>1) activeMap.fitBounds(drawn,{animate:false,maxZoom:16,padding:[20,20]});
+        else activeMap.setView(toLeaflet(origin),15,{animate:false});
+      }
+      drawPins();
     }
 
     function publishRoute(route, options, destinationId) {
@@ -667,16 +731,31 @@ export function createMapView({ data, walking: initialWalking, state, save, open
       onlineHint.textContent = destinationCoords ? 'FOSSGIS recibe y registra las coordenadas de partida y destino al consultar.'
         : 'Para este destino hay una dirección para Maps. Su posición cartográfica está pendiente.';
 
+      const onRoute=geometry?.length>1;
+      const progress=onRoute ? nearRoute(origin,geometry) : null;
+      const passed=progress?.offsetM<300 ? progress.alongM : 0;
+      const stopIds=new Set(stops.map(stop=>stop.id));
+      routeOrigin.replaceChildren(pinBadge(origin.kind==='gps'?'gps':'origin'),element('span',origin.label));
+      routeEnd.replaceChildren(pinBadge('destination'),element('span',destination.title));
       const pins = publicPoints.flatMap(place => {
         const coords = mapCoordinates(place, walking?.access);
-        return coords && categoryMatches(place, category) && place.id !== destination.id && place.id !== origin.id
-          ? [{ place, coords, separation: distance(origin, coords) }] : [];
-      }).sort((a, b) => a.separation - b.separation);
+        if (!coords || !categoryMatches(place,category) || place.id===destination.id || place.id===origin.id
+          || stopIds.has(place.id)) return [];
+        const projected=onRoute ? nearRoute(coords,geometry) : null;
+        const offset=projected?.alongM>=passed-100 && projected.offsetM<=230 ? projected.offsetM : null;
+        const kind=offset!=null ? 'discovery' :
+          ['eventos','comercios','arte','curiosidades'].find(type=>categoryMatches(place,type)) ?? 'all';
+        return [{place,coords,kind,offset,separation:distance(origin,coords)}];
+      }).sort((a,b)=>(a.offset ?? Infinity)-(b.offset ?? Infinity) || a.separation-b.separation);
       if (!movement || !pointsList.contains(document.activeElement)) {
-        pointsList.replaceChildren(...pins.slice(0, 6).map(({ place, separation }) => {
+        const discoveries=pins.some(pin=>pin.offset!=null);
+        listTitle.textContent=discoveries?'Descubrimientos cerca del recorrido':'Puntos en el entorno';
+        listExplanation.textContent=discoveries?'Distancia al trazado para los puntos de paso y en línea recta para los demás.':'Distancias en línea recta desde el punto de partida.';
+        pointsList.replaceChildren(...pins.slice(0, 6).map(({ place, separation, offset, kind }) => {
           const row = element('li');
           const button = action(place.title, () => open(place.id));
-          row.append(button, element('span', separation >= 1000 ? km(separation) : m(separation), 'muted'));
+          button.prepend(pinBadge(kind));
+          row.append(button, element('span', offset!=null ? m(offset)+' del trazado' : separation>=1000 ? km(separation) : m(separation), 'muted'));
           return row;
         }));
         if (!pins.length) pointsList.append(element('li', 'Todavía no hay puntos cartográficos en esta categoría.'));
@@ -803,6 +882,8 @@ export function createMapView({ data, walking: initialWalking, state, save, open
     }
 
     update();
+    if (shortcut==='ubicacion') originHeading.focus();
+    if (shortcut==='destino') destinationHeading.focus();
     unsubscribeTracking = tracking?.subscribe((status, reason) => {
       if (reason === 'location') {
         originError.textContent = '';

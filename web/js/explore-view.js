@@ -91,13 +91,13 @@ export function createExplore({data, items, byId, href, state, save, record, not
     return button;
   }
 
-  function actions(item) {
+  function actions(item, offerDestination=true) {
     const address = readText(item.address);
     const canMap = ['place','event'].includes(item.type) && (address || Array.isArray(item.coordinates));
     const search = address ? `${address}, Buenos Aires` : Array.isArray(item.coordinates) ? item.coordinates.slice().reverse().join(',') : '';
     const maps = search && outside('Abrir en Google Maps',`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(search)}`);
     return el('div',{class:'actions section'},
-      canMap && press('Elegir como destino',()=>setDestination(item.id),'button primary'),
+      canMap && offerDestination && press('Elegir como destino',()=>setDestination(item.id),'button primary'),
       canMap && maps,
       savedButton(item,'favorites','Guardar favorito','Quitar favorito'),
       savedButton(item,'pending','Leer después','Quitar pendiente'),
@@ -145,27 +145,52 @@ export function createExplore({data, items, byId, href, state, save, record, not
           item.missing_information?.length>0 && el('ul',{},item.missing_information.map(note=>el('li',{},note)))));
   }
 
-  function botanical(root, key) {
+  function botanical(root, key, anchor) {
     const perspective = guideMap.get(key);
     if (perspective) {
       mount(root,link('Volver al Botánico','#explorar/botanico','chip'),el('h1',{class:'section'},perspective.title),
         paragraph(perspective.summary), (perspective.asset_ids ?? []).map(id=>imageAsset(assetMap.get(id))).filter(Boolean),
-        ...(perspective.sections ?? []).map(section=>el('section',{class:'panel section'},el('h2',{},section.title),
+        ...(perspective.sections ?? []).map((section,index)=>el('section',{class:'panel section',
+          id:key==='botanical.construido' && index===1?'garden-plans':null},
+          el('h2',{tabindex:'-1'},section.title),
+          key==='botanical.construido' && index===1 && el('div',{class:'garden-diagrams','aria-label':'Esquemas editoriales de las dos geometrías'},
+            el('figure',{'data-diagram':'regular'},el('div',{'aria-hidden':'true'}),el('figcaption',{},'Jardín francés · ejes rectos')),
+            el('figure',{'data-diagram':'curved'},el('div',{'aria-hidden':'true'}),el('figcaption',{},'Jardín paisajista · caminos curvos'))),
           Array.isArray(section.text)?section.text.map(line=>paragraph(line)):paragraph(section.text),
           section.asset_ids?.map(id=>imageAsset(assetMap.get(id))).filter(Boolean),
           smallList(section.related_ids ?? []))),
         smallList(perspective.related_ids ?? []),sourceList(perspective));
+      if (anchor==='planos') root.querySelector('#garden-plans h2')?.focus();
       return;
     }
-    const gardenPrompt = pick('botanico','',5).find(row=>row.item.type==='prompt')?.item;
+    const perspectives=[
+      ['street','Construido'],['book','Artístico'],['leaf','Vivo'],['lens','Invisible'],['play','Como juego'],
+    ];
+    const gardenLinks=[
+      ['Ver las esculturas','#explorar/esculturas'],
+      ['Historia','#explorar/botanico/botanical.construido'],
+      ['Planos','#explorar/botanico/botanical.construido/planos'],
+      ['Juegos','#explorar/botanico/botanical.juego'],
+      ['Consignas','#explorar/botanico/botanical.invisible'],
+    ];
     mount(root,
-      link('Volver a Explorar','#explorar','chip'),el('div',{class:'section'},paragraph('Palermo · Av. Santa Fe 3951','eyebrow'),el('h1',{},'Jardín Botánico')),
-      el('section',{class:'garden-intro'},
-        imageAsset(data.assets.find(asset=>asset.id.includes('arcibel')),true),
-        el('div',{},paragraph('Cinco maneras de recorrer el jardín.'),
-          garden && paragraph(availability(garden,getContext()).label,'notice'),paragraph(garden?.hours_note),garden && actions(garden))),
-      el('div',{class:'garden-views section'},data.botanical.map(item=>el('article',{class:'card'},el('h2',{},link(item.title,`#explorar/botanico/${encodeURIComponent(item.id)}`,'')),paragraph(item.summary)))),
-      el('div',{class:'actions'},gardenPrompt && link(gardenPrompt.title,href(gardenPrompt.id)),link('Ver las esculturas','#explorar/esculturas'),link('Ver ficha y fuentes','#explorar/ficha/place.jardin-botanico')));
+      el('header',{class:'garden-header'},link('Explorar','#explorar','inline-action'),
+        el('h1',{},'Jardín Botánico'),paragraph('Cinco perspectivas · Av. Santa Fe 3951')),
+      el('div',{class:'garden-atlas'},data.botanical.map((item,index)=>{
+        const [art,label]=perspectives[index];
+        return el('a',{class:'garden-lens','data-lens':art,
+          href:`#explorar/botanico/${encodeURIComponent(item.id)}`},
+          el('span',{class:'editorial-art','data-art':art,'aria-hidden':'true'}),
+          el('strong',{},label),paragraph(item.summary));
+      })),
+      el('nav',{class:'garden-index','aria-label':'Índice del Botánico'},gardenLinks.map(([label,url])=>link(label,url,'chip'))),
+      garden && press('Elegir como destino',()=>setDestination(garden.id),'button garden-destination'),
+      labeledSummary('Horarios, acceso y fuentes',
+        garden && paragraph(availability(garden,getContext()).label,'notice'),
+        paragraph(garden?.hours_note),paragraph(garden?.access),garden && actions(garden,false),
+        link('Ver ficha y fuentes','#explorar/ficha/place.jardin-botanico'),
+        imageAsset(data.assets.find(asset=>asset.id.includes('arcibel')))));
+
   }
 
   function list(root, categoryId, queryValue) {
@@ -186,17 +211,28 @@ export function createExplore({data, items, byId, href, state, save, record, not
     const results = el('div',{class:'cards'});
     const ag = el('p',{class:'muted',role:'status'});
     const more = press('Ver más fichas',()=>{saved.limit+=18;update(true);});
-    const controls = el('div',{class:'filters catalog-filters'},
-      el('label',{},'Buscar en el paseo',input), neighborhoods.length>0 && el('label',{},'Barrio',barrio));
+    const advanced = labeledSummary('Filtros y todos los catálogos',
+      neighborhoods.length>0 && el('label',{class:'catalog-neighborhood'},'Barrio',barrio),
+      el('nav',{class:'filters catalog-index','aria-label':'Catálogos'},
+        link('Todo','#explorar','chip'),
+        categories.map(([id,label])=>link(label,`#explorar/${id}`,'chip'))));
+    const savedChoices=[
+      ['agenda','Agenda cultural','time'],['inadvertida','Buenos Aires inadvertida','street'],
+      ['botanico','Jardín Botánico','leaf'],['arte','Arte','lens'],
+      ['libros','Librerías','book'],['ludicos','Espacios lúdicos','play'],
+    ];
+    const atlas=el('nav',{class:'explore-atlas','aria-label':'Principales categorías'},
+      savedChoices.map(([id,label,art])=>el('a',{class:'atlas-entry',href:`#explorar/${id}`},
+        el('span',{class:'editorial-art','data-art':art,'aria-hidden':'true'}),el('strong',{},label))));
     const recType=profileFor[categoryId];
     const topic={helado:'helad',libros:'librer',picada:'picada',gastronomia:'gastronom'}[categoryId] ?? '';
     const featuredGrid=el('div',{class:'cards'});
-    const featured=el('section',{class:'section'},el('h2',{},categoryId==='agenda'?'Próximas posibilidades':'Para considerar'),featuredGrid);
+    const featured=el('section',{class:'section'},el('h2',{},categoryId==='agenda'?'Próximas posibilidades':categoryId?'Para considerar':'Para empezar a explorar'),featuredGrid);
     let recommendations=null;
     let signature=null;
     function refresh(background=false) {
-      if (!recType || background && featured.contains(document.activeElement)) return;
-      const rows=pick(recType,topic,3);
+      if (categoryId && !recType || background && featured.contains(document.activeElement)) return;
+      const rows=pick(recType ?? 'explorar',topic,categoryId ? 3 : 2);
       recommendations=background ? stabilize(recommendations,rows) : {rows};
       featured.hidden=!recommendations.rows.length || Boolean(saved.query.trim() || saved.neighborhood);
       const version=recommendations.rows.map(row=>[row.item.id,row.label,row.travel,row.range,row.horizon]).flat().join('|');
@@ -224,10 +260,10 @@ export function createExplore({data, items, byId, href, state, save, record, not
     }
     input.addEventListener('input',()=>{saved.query=input.value;saved.limit=18;update();});
     barrio.addEventListener('change',()=>{saved.neighborhood=barrio.value;saved.limit=18;update();});
-    mount(root,el('h1',{},heading),controls,
-      el('div',{class:'filters section','aria-label':'Catálogos'},link('Todo','#explorar','chip'),
-        link('Jardín Botánico','#explorar/botanico','chip'),categories.map(([id,label])=>link(label,`#explorar/${id}`,'chip'))),
-      recType && featured,
+    mount(root,el('h1',{},heading),!categoryId && atlas,
+      el('div',{class:'catalog-search'},el('label',{},'Buscar en el paseo',input),
+        categoryId && link('Jardín Botánico','#explorar/botanico','inline-action'),advanced),
+      (!categoryId || recType) && featured,
       el('section',{class:'section'},el('h2',{},categoryId==='agenda'?'Programación del 5 de diciembre':'Fichas'),ag,results,more));
     refresh();
     update();

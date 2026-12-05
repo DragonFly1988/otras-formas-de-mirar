@@ -96,13 +96,17 @@ test('enigma revela pistas de a una, oculta la respuesta y finaliza tras otro tu
   assert.ok(events.some((event) => event.type === 'completar' && event.id === 'game.logic-duel'));
 });
 
-test('las reglas de observación se convierten en pasos y se puede salir libremente', async (t) => {
+test('la observación abre con una carta y permite usar los pasos guiados', async (t) => {
   const page = await go(t, 'game.secret-frame');
+  const initial = await page.locator('.game-prompt').innerText();
+  await page.getByRole('button', { name: 'Otra carta' }).click();
+  assert.notEqual(await page.locator('.game-prompt').innerText(), initial);
+  await page.getByText('Jugar con turnos o en cooperación', {exact:true}).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await page.getByRole('button', { name: 'Siguiente paso' }).click();
   await page.getByText('B propone un encuadre.', { exact: true }).filter({ visible: true }).waitFor();
   await page.getByRole('button', { name: 'Salir de la partida' }).click();
-  await page.getByRole('button', { name: 'Empezar' }).waitFor();
+  await page.getByRole('button', { name: 'Otra carta' }).waitFor();
   const events = await page.evaluate(() => window.events.map(event => event.type));
   assert.ok(!events.includes('completar'));
 });

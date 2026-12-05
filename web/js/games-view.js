@@ -1,7 +1,8 @@
 const types = {
-  observation: { title: 'Mirar alrededor', detail: 'El lugar que tengan delante sirve de tablero.' },
-  creation: { title: 'Inventar juntos', detail: 'Completen la consigna con una interpretación propia.' },
-  answers: { title: 'Resolver y revelar', detail: 'Guarden la respuesta hasta que estén listos para verla.' },
+  deduction: { title: 'Deducción', art: 'play' },
+  observation: { title: 'Observación', art: 'lens' },
+  creation: { title: 'Creatividad', art: 'time' },
+  knowledge: { title: 'Conocimiento', art: 'book' },
 };
 
 const preparedMechanics = new Set(['lateral_logic', 'cultural_quiz', 'timeline_ordering', 'true_fiction_deduction']);
@@ -99,7 +100,9 @@ function syntheticRounds(game) {
 }
 
 function gameGroup(game, authored) {
-  if (authored.some((round) => preparedMechanics.has(round.mechanic))) return 'answers';
+  if (authored.some(({mechanic}) => ['estimation','cultural_quiz','timeline_ordering'].includes(mechanic))) return 'knowledge';
+  if (authored.some(({mechanic}) => ['lateral_logic','true_fiction_deduction'].includes(mechanic))
+    || ['game.five-clues','game.form-infiltrator'].includes(game.id)) return 'deduction';
   return creativeGames.has(game.id) ? 'creation' : 'observation';
 }
 
@@ -205,7 +208,7 @@ export function createGamesView({ data, state, save, record, notify }) {
 
   function listGames(container) {
     const cover = make('section', null, 'game-cover');
-    cover.append(make('h1', 'Juegos'), make('p', 'Para dos, a pie o en una pausa.'));
+    cover.append(make('h1', 'Juegos'));
     const filters = make('div', null, 'games-filters');
     filters.setAttribute('role', 'group');
     filters.setAttribute('aria-label', 'Tipo de juego');
@@ -216,6 +219,12 @@ export function createGamesView({ data, state, save, record, notify }) {
         container.querySelector('[aria-pressed="true"]')?.focus();
       });
       control.setAttribute('aria-pressed', String(filter === key));
+      if (key) {
+        const art=make('span', null, 'editorial-art');
+        art.dataset.art=types[key].art;
+        art.setAttribute('aria-hidden','true');
+        control.prepend(art);
+      }
       filters.append(control);
     }
     cover.append(filters);
@@ -225,7 +234,8 @@ export function createGamesView({ data, state, save, record, notify }) {
       const matching = Array.from(games.values()).filter((game) => gameGroup(game, authored.get(game.id) ?? []) === key);
       if (!matching.length) continue;
       const group = make('section', null, 'game-group');
-      group.append(make('h2', kind.title), make('p', kind.detail, 'game-note'));
+      group.dataset.gameKind=key;
+      group.append(make('h2', kind.title));
       const cards = make('ul', null, 'game-list');
       for (const game of matching) {
         const item = make('li');
@@ -255,6 +265,8 @@ export function createGamesView({ data, state, save, record, notify }) {
     return label;
   }
 
+  const openIndices = new Map();
+
   function render(container, selectedId = null) {
     container.replaceChildren();
     if (!selectedId) return listGames(container);
@@ -275,22 +287,77 @@ export function createGamesView({ data, state, save, record, notify }) {
     const saved = stored()[game.id];
     const hasSession = Number.isInteger(saved?.index) && Boolean(rounds[saved.index]);
     const index = directRound ? (saved?.entry === selectedId && hasSession ? saved.index : targetIndex) : (hasSession ? saved.index : 0);
-    const active = hasSession && saved.index === index;
+    const active = hasSession && saved.index === index && (!directRound || saved.entry === selectedId);
     const current = rounds[index];
+    const kindKey = gameGroup(game, sourceRounds);
+    const kind = types[kindKey];
+    const freeCard = directRound?.mechanic === 'integrated_photo_prompt'
+      || !active && (kindKey === 'observation' || kindKey === 'creation' || !sourceRounds.length);
     const heading = make('h1', directRound ? directRound.title : game.title);
     heading.tabIndex = -1;
-    container.append(heading);
+    const header = make('header', null, 'game-heading');
+    header.append(make('p', kind.title, 'eyebrow'), heading);
+    header.dataset.gameKind=kindKey;
+    container.append(header);
 
     function redraw(focus) {
       render(container, selectedId);
       if (focus) container.querySelector('[data-game-focus="' + focus + '"]')?.focus();
     }
 
+    function start() {
+      report = null;
+      stored()[game.id] = { index, entry: directRound ? selectedId : null, mode: gameModes.get(game.id) ?? 'turnos', turn: 'A' };
+      updates.delete(game.id);
+      save();
+      record('iniciar-juego', game.id);
+      redraw('round');
+    }
+
+    if (freeCard) {
+      const openIndex = openIndices.get(game.id) ?? index;
+      const proposal = directRound ?? rounds[openIndex];
+      const card = make('article', null, 'game-round game-free');
+      const art = make('div', null, 'editorial-art');
+      art.dataset.art = directRound ? 'time' : kind.art;
+      art.setAttribute('aria-hidden','true');
+      const face = make('div', null, 'game-face');
+      const prompt = make('div', null, 'game-prompt');
+      const lines = proposal.prompt.split('\n').filter(line => line.trim() && line.trim() !== proposal.title + ':');
+      prompt.append(...lines.map(line => make('p', line)));
+      face.append(prompt);
+      const actions = make('div', null, 'game-actions');
+      if (!directRound && rounds.length > 1) actions.append(button('Otra carta', () => {
+        openIndices.set(game.id, (openIndex + 1) % rounds.length);
+        redraw('another');
+      }, 'another', true));
+      const status = make('p', '', 'game-note');
+      status.setAttribute('role','status');
+      const played = button('Registrar como hecha', () => {
+        if (played.getAttribute('aria-disabled') === 'true') return;
+        record('completar', directRound?.id ?? game.id);
+        status.textContent = 'Propuesta registrada en tu cuaderno.';
+        played.setAttribute('aria-disabled','true');
+      });
+      actions.append(played);
+      face.append(actions,status);
+      card.append(art,face);
+      container.append(card);
+      if (proposal.answer) container.append(details('Una forma de hacerlo',[make('p',proposal.answer)]));
+      if (game.rules?.length && !directRound) container.append(gameRules(game));
+      if (!directRound) {
+        container.append(details('Jugar con turnos o en cooperación',[
+          modeControl(gameModes.get(game.id) ?? 'turnos', (mode) => gameModes.set(game.id, mode), game.title),
+          button('Empezar', start, 'start', true),
+        ]));
+      }
+      return;
+    }
+
     if (!active) {
       if (!directRound && game.summary) container.append(make('p', game.summary, 'game-lede'));
       if (directRound) container.append(make('p', directRound.prompt, 'game-prompt'));
-      const kind = types[gameGroup(game, sourceRounds)];
-      container.append(make('p', [kind.title, duration(game)].filter(Boolean).join(' · '), 'game-note'));
+      if (duration(game)) container.append(make('p', duration(game), 'game-note'));
       if (!directRound) {
         if (game.fiction_label && game.id !== 'game.documented-or-fiction') container.append(make('p', game.fiction_label, 'game-note'));
         if (game.rules?.length) container.append(gameRules(game));
@@ -299,19 +366,13 @@ export function createGamesView({ data, state, save, record, notify }) {
       if (finished.textContent) container.append(finished);
       const actions = make('div', null, 'game-actions');
       actions.append(modeControl(gameModes.get(game.id) ?? 'turnos', (mode) => gameModes.set(game.id, mode), game.title));
-      actions.append(button('Empezar', () => {
-        report = null;
-        stored()[game.id] = { index, entry: directRound ? selectedId : null, mode: gameModes.get(game.id) ?? 'turnos', turn: 'A' };
-        updates.delete(game.id);
-        save();
-        record('iniciar-juego', game.id);
-        redraw('round');
-      }, 'start', true));
+      actions.append(button('Empezar', start, 'start', true));
       container.append(actions);
       return;
     }
 
     const card = make('article', null, 'game-round');
+    card.dataset.gameKind=kindKey;
     const attendance = saved.mode === 'cooperativo' ? 'En cooperación' : 'Turno ' + saved.turn;
     const roundLabel = make('p', directRound ? '' : ('Ronda ' + (index + 1) + ' de ' + rounds.length), 'game-round-label');
     const roundHeading = make('h2', directRound ? 'Consigna' : current.title);
@@ -401,7 +462,8 @@ export function createGamesView({ data, state, save, record, notify }) {
       if (completed) record('completar', directRound?.id ?? game.id);
       const label = completed ? 'Partida terminada.' : 'Salieron de la partida.';
       report = { id: selectedId, label };
-      redraw('start');
+      redraw();
+      container.querySelector('h1')?.focus();
       notify(label);
     }
 

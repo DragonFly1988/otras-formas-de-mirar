@@ -2,7 +2,7 @@ import { appBase, namespace, themes, applyTheme } from './shell.js';
 import { createContext } from './context.js';
 import { createEventLog } from './storage.js';
 import { createLocationTracking } from './location-tracking.js';
-import { chooseIdentity, keepIdentity } from './identity.js';
+import { chooseIdentity, keepIdentity, editorialType } from './identity.js';
 import { recommend, stabilize, toPoint, timeLabel } from './recommendations.js';
 import { createExplore } from './explore-view.js';
 import { el, mount, link, press, paragraph, imageAsset, normalize, labeledSummary, icon } from './view.js';
@@ -161,10 +161,12 @@ const timeDescription = context => {
 
 function showHome(app) {
   const cityImage=app.data.assets.find(asset=>asset.id.includes('pasaje-carlos-gardel'));
-  const gardenImage=app.data.assets.find(asset=>asset.id.includes('arcibel'));
+  const moment=el('p',{class:'home-moment'});
+  const locationName=el('strong',{},'');
   const game=app.pick('juegos','',1)[0]?.item;
   const localTime=el('p',{class:'eyebrow date-line'},timeDescription(app.context()));
-  const photo=el('div',{class:'hero-photo'});
+  const illustration=el('div',{class:'editorial-art','aria-hidden':'true'});
+  const agendaAction=link('¿Qué hacemos hoy?','#explorar/agenda','home-action');
   const recommendationRegion=el('section',{class:'section',id:'suggestions','aria-labelledby':'suggestion-title'});
   const primaryActions=[
     ['¿Qué hay cerca?','cerca'],['De camino','camino'],['Sorprendeme','sorpresa'],
@@ -175,42 +177,54 @@ function showHome(app) {
     tracks.delete(homeMode);
     refreshCards(false);
     if (recommendationRegion.getBoundingClientRect().top>innerHeight-140) recommendationRegion.scrollIntoView({block:'start'});
-  },'chip',{'data-mode':mode}));
-  const shortcuts=el('div',{class:'home-shortcuts'},
+  },mode==='camino'?'chip':'home-action',{'data-mode':mode}));
+  const shortcuts=el('nav',{class:'home-shortcuts','aria-label':'Accesos directos'},
     el('a',{class:'chip',href:'#explorar/picada'},icon('picada'),'Picada'),
     el('a',{class:'chip',href:'#explorar/helado'},icon('helado'),'Helado'),
-    el('a',{class:'chip',href:'#explorar/libros'},icon('libros'),'Libros'));
-  const modes=el('div',{class:'filters quick-links'},switches,link('Jardín Botánico','#explorar/botanico','chip'));
+    el('a',{class:'chip',href:'#explorar/libros'},icon('libros'),'Libros'),
+    link('Jardín Botánico','#explorar/botanico','chip'));
+  const primary=el('div',{class:'home-actions'},
+    link('¿A dónde vamos?','#mapa/destino','home-action primary'),switches[0],agendaAction,switches[2]);
   mount(root,
-    el('div',{class:'hero home-lead'},
-      el('div',{class:'hero-copy'},localTime,el('h1',{},'Otras formas de mirar'),
-        paragraph('Buenos Aires, a tu ritmo.','intro'),
-        el('div',{class:'actions'},link('¿A dónde vamos?','#mapa','button primary'),
-          link('¿Qué hacemos hoy?','#explorar/agenda'))),photo),
-    shortcuts,modes,recommendationRegion,
+    el('header',{class:'home-cover'},
+      el('div',{},localTime,el('h1',{},'Otras formas de mirar'),moment),illustration),
+    el('div',{class:'home-origin'},
+      el('div',{},el('span',{},'Punto de partida'),locationName),
+      link('Cambiar ubicación','#mapa/ubicacion','inline-action')),
+    primary,shortcuts,recommendationRegion,
     el('section',{class:'section'},el('h2',{},'Mirar de a dos'),
       el('div',{class:'cards'},
         el('article',{class:'card'},paragraph('Miradas','eyebrow'),el('h3',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),paragraph('Tres futuros posibles para el mismo lugar.')),
-        el('article',{class:'card'},paragraph('Juegos','eyebrow'),el('h3',{},link(game?.title || 'Un juego para el paseo',game ? app.href(game.id) : '#juegos','')),paragraph('Jueguen cooperativamente o por turnos.')))));
+        el('article',{class:'card'},paragraph('Juegos','eyebrow'),el('h3',{},link(game?.title || 'Un juego para el paseo',game ? app.href(game.id) : '#juegos','')),paragraph('Una pausa para mirar e inventar juntos.')))),
+    cityImage && labeledSummary('Pasaje Carlos Gardel · fotografía y créditos',imageAsset(cityImage)));
 
   function draw(background=false) {
-    if (background && recommendationRegion.contains(document.activeElement)) return;
+    const holdCards=background && recommendationRegion.contains(document.activeElement);
     const context=app.context();
     localTime.textContent=timeDescription(context)+(state.simulated?' · hora simulada':'');
     const modes={explorar:'Ideas para el paseo',cerca:'¿Qué hay cerca?',sorpresa:'Una sorpresa',camino:'Ideas de camino'};
     for (const sw of switches) sw.setAttribute('aria-pressed',String(homeMode===sw.dataset.mode));
-    const group = app.pick(homeMode,'',3);
+    const group = app.pick(homeMode,'',4).filter(row=>row.item.id!==context.location.id).slice(0,3);
     const snapshot = background ? stabilize(tracks.get(homeMode),group) : {rows:group};
     tracks.set(homeMode,snapshot);
     const rows=snapshot.rows;
     const origin=context.location.label || app.byId.get(context.location.id)?.title || 'tu ubicación elegida';
     const agenda=homeMode==='explorar' ? app.pick('agenda','',2) : [];
     themeFor('inicio','',context,{app,rows:rows.concat(agenda),background});
-    const hero=identity.current.edition==='jardin' && gardenImage ? gardenImage : cityImage;
-    if (hero && photo.dataset.asset!==hero.id) {
-      photo.dataset.asset=hero.id;
-      photo.replaceChildren(...[imageAsset(hero,true)].filter(Boolean));
-    }
+    locationName.textContent=origin;
+    const lead=rows[0]?.item;
+    const nextEvent=agenda[0]?.item;
+    const art=lead && editorialType(lead);
+    illustration.dataset.art={book:'book',garden:'leaf',urban:'street',play:'play',photo:'lens',look:'lens',
+      event:'time',art:'lens'}[art] ?? (identity.current.edition==='jardin'?'leaf':'street');
+    const ways={book:'Una pausa entre libros',garden:'Un rato entre plantas',play:'Un juego para la pausa',
+      art:'Un detalle artístico',photo:'Una escena para encuadrar',look:'Una escena para mirar'};
+    const scene=ways[art] ?? 'Un detalle de la ciudad';
+    moment.textContent=lead ? (lead.type==='event' ? 'Hay algo en la agenda' :
+      art==='food' ? 'Una parada para comer o tomar algo' :
+      rows[0].horizon==='now' ? scene+' para descubrir ahora' : scene+' para la próxima parada')
+      : nextEvent ? 'Queda agenda para hoy' : 'Buenos Aires, a tu ritmo.';
+    if (holdCards) return;
     const hints=homeMode==='cerca' ? `Desde ${origin}. Distancias en línea recta.`
       : homeMode==='camino' && context.activeRoute
         ? 'Cerca del tramo que queda. La distancia geométrica al recorrido orienta la búsqueda y el desvío a pie se calcula aparte.' : '';
@@ -240,12 +254,15 @@ function showHome(app) {
       ? (context.activeRoute ? 'Por ahora no hay fichas que encajen junto a este tramo.' : 'Elegí un recorrido en el mapa para mirar lo que hay a su alrededor.')
       : 'Por ahora no hay propuestas que encajen con esta selección.'),
       link(homeMode==='camino'?'Ver recorridos':'Explorar todas las fichas',homeMode==='camino'?'#mapa':'#explorar'));
+    const focused=document.activeElement===switches[1];
     recommendationRegion.replaceChildren();
-    mount(recommendationRegion,heading,paragraph(hints,'muted mode-intro'),immediateDeck,
+    mount(recommendationRegion,el('div',{class:'section-head'},heading,switches[1]),
+      paragraph(hints,'muted mode-intro'),immediateDeck,
       otherDeck && el('h3',{class:'moment-later'},homeMode==='sorpresa'?'Para otro momento o un poco más lejos':'Para más tarde'),
       otherDeck,alternative,
       agenda.length>0 && el('div',{class:'home-agenda'},el('h3',{},'Agenda y oportunidades'),
         el('div',{class:'cards'},agenda.map(row=>app.ui.card(row.item,'h3',row)))));
+    if (focused) switches[1].focus({preventScroll:true});
   }
   refreshCards=draw;
   draw();
@@ -261,7 +278,7 @@ function showMiradas(app,id) {
   if (id==='cincuenta' || id==='prompt.fifty-years') {
     const prompt=app.byId.get('prompt.fifty-years');
     mount(root,link('Volver a Miradas','#miradas','chip'),el('h1',{class:'section'},'Dentro de cincuenta años'),
-      el('div',{class:'panel consigna'},paragraph('Algo que seguirá existiendo.'),paragraph('Algo que probablemente habrá desaparecido.'),
+      el('div',{class:'look-feature consigna', 'data-art':'time'},paragraph('Algo que seguirá existiendo.'),paragraph('Algo que probablemente habrá desaparecido.'),
         paragraph('Algo cuya existencia dependa de cómo se lo mire.')),
       el('div',{class:'actions section'},link('Jugar de a dos','#juegos/gc-101','button primary'),
         app.ui.savedButton(prompt,'favorites','Guardar favorito','Quitar favorito'),
@@ -269,13 +286,14 @@ function showMiradas(app,id) {
     return;
   }
   if (id) { app.ui.details(root,app.byId.get(id),'miradas');return; }
-  const result=el('p',{class:'consigna','aria-live':'polite'},'Combiná un punto de vista, un detalle y una pregunta.');
+  const result=el('p',{class:'look-prompt','aria-live':'polite'});
   const draw=()=> {
-    const chosen=arrays=>arrays[Math.floor(Math.random()*arrays.length)];
-    const next=`Mirá ${chosen(generators.enfoque)}. Buscá ${chosen(generators.detalle)}. ${chosen(generators.pregunta)}`;
+    const choose=options=>options[Math.floor(Math.random()*options.length)];
+    const next=`Mirá ${choose(generators.enfoque)}. Buscá ${choose(generators.detalle)}. ${choose(generators.pregunta)}`;
     if (result.textContent===next) return draw();
     result.textContent=next;
   };
+  draw();
   const groups=['Todas','Fotografía','Observación','Percepción','Arte','Perspectiva'];
   const top=app.pick('miradas','',3).map(row=>row.item);
   const entries=[...top,...app.data.prompts.filter(item=>!top.includes(item))];
@@ -286,13 +304,13 @@ function showMiradas(app,id) {
     grid.replaceChildren(...matches.filter(item=>item.id!=='prompt.fifty-years').map(item=>app.ui.card(item,'h3')));
   },'chip',{'aria-pressed':String(index===0)}));
   mount(root,el('h1',{},'Miradas'),
-    el('article',{class:'miradas-lead'},
+    el('section',{class:'look-feature'},el('div',{class:'editorial-art','data-art':'lens','aria-hidden':'true'}),
+      el('div',{class:'look-face'},el('h2',{class:'eyebrow'},'Una consigna al azar'),result,
+        press('Otra consigna',draw,'button primary'))),
+    el('article',{class:'look-related'},
+      el('div',{class:'editorial-art','data-art':'time','aria-hidden':'true'}),
       el('div',{},el('h2',{},link('Dentro de cincuenta años','#miradas/prompt.fifty-years','')),
-        paragraph('Elegí una escena. Mirala desde tres futuros posibles.')),
-      el('figure',{class:'editorial-illustration'},
-        el('img',{src:'./media/miradas-editorial.webp',alt:'',width:'720',height:'480',decoding:'async'}),
-        el('figcaption',{},'Ilustración editorial'))),
-    el('section',{class:'section panel'},el('h2',{},'Una consigna al azar'),result,press('Combinar otra mirada',draw,'button primary')),
+        paragraph('Elegí una escena. Mirala desde tres futuros posibles.'))),
     el('section',{class:'section'},el('h2',{},'Consignas'),el('div',{class:'filters section'},lenses),grid));
   lenses[0].click();
 }
@@ -392,7 +410,7 @@ async function render(move=false) {
     mount(root,el('h1',{},'Otras formas de mirar'),paragraph('El catálogo todavía no está disponible. Conectate para preparar el paseo.'),press('Volver a cargar',()=>location.reload()));
     return;
   }
-  const [_,id,key] = route;
+  const [_,id,key,anchor] = route;
   const ctx=app.context();
   themeFor(tab,id,ctx,{app,item:app.byId.get(key ?? id)});
   if (move) {
@@ -402,7 +420,7 @@ async function render(move=false) {
   if (tab==='inicio') {
     if (id==='cuaderno') showJournal(app); else showHome(app);
   } else if (tab==='explorar') {
-    if (id==='botanico') {record('consultar',gardenId);app.ui.botanical(root,key);}
+    if (id==='botanico') {record('consultar',gardenId);app.ui.botanical(root,key,anchor);}
     else if (id==='ficha') {
       const item=app.byId.get(key);
       if (item){record('consultar',item.id);record('seleccionar',item.id);}
@@ -422,7 +440,7 @@ async function render(move=false) {
       const [{createMapView}]=await Promise.all([import('./map-view.js'),loadLeaflet()]);
       if (ticket!==renderTicket) return;
       mapView=createMapView({...app,state,save,record,notify,tracking,onContextChange:()=>refreshCards?.(true)});
-      mapView.render(root);
+      mapView.render(root,id);
     } catch {
       if (ticket!==renderTicket) return;
       root.append(link('Ver acceso al Jardín Botánico','#explorar/botanico'));

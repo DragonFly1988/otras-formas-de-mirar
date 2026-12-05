@@ -22,7 +22,7 @@ test('busca, guarda y pasa del jardín a una escultura y su consigna',async({pag
   await expect(page.getByRole('link',{name:'Cadore',exact:true}).first()).toBeVisible();
   await page.getByRole('link',{name:'Jardín Botánico',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Jardín Botánico',exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'El jardín invisible'})).toBeVisible();
+  await expect(page.getByRole('link',{name:/^Invisible/})).toBeVisible();
   await page.getByRole('link',{name:'Ver las esculturas'}).click();
   await page.getByRole('link',{name:'Los Primeros Fríos',exact:true}).click();
   await expect(page.getByText('Ubicación individual dentro del jardín sin verificar.')).toBeVisible();
@@ -48,7 +48,7 @@ test('compara caminatas, vuelve del mapa y selecciona un punto manual',async({pa
   await page.getByLabel('Latitud').fill('-34.60');
   await page.getByLabel('Longitud').fill('-58.40');
   await page.getByRole('button',{name:'Aplicar coordenadas'}).click();
-  await expect(page.getByText('Coordenadas manuales',{exact:true})).toBeVisible();
+  await expect(page.locator('.ofdm-map-location').getByText('Coordenadas manuales',{exact:true})).toBeVisible();
   await expect(maps).toHaveAttribute('href',/origin=-34.6%2C-58.4/);
 });
 
@@ -82,12 +82,22 @@ test('fichas, medios, consignas, partidas y caminatas tras recarga offline',asyn
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading',{name:'Otras formas de mirar',exact:true})).toBeVisible();
-  expect(await page.locator('main img').first().evaluate(img=>img.complete && img.naturalWidth>0)).toBeTruthy();
+  expect(await page.evaluate(async()=>{
+    const response=await fetch('./media/baraja-editorial.webp');
+    return response.ok && (await createImageBitmap(await response.blob())).width===720;
+  })).toBe(true);
+  await page.getByText('Pasaje Carlos Gardel · fotografía y créditos',{exact:true}).click();
+  const photo=page.locator('main img').first();
+  await expect(photo).toBeVisible();
+  await expect.poll(()=>photo.evaluate(img=>img.complete && img.naturalWidth>0)).toBe(true);
   await nav(page,'Miradas').click();
   await page.getByRole('link',{name:'Dentro de cincuenta años'}).click();
   await page.getByRole('link',{name:'Jugar de a dos'}).click();
+  await page.getByRole('button',{name:'Registrar como hecha'}).click();
+  await expect(page.getByText('Propuesta registrada en tu cuaderno.',{exact:true})).toBeVisible();
+  await page.goto('./#juegos/game.logic-duel');
   await page.getByRole('button',{name:'Empezar',exact:true}).click();
-  await page.getByRole('button',{name:'Terminar partida'}).click();
+  await page.getByRole('button',{name:'Terminar partida',exact:true}).click();
   await expect(page.getByText('Partida terminada.',{exact:true}).first()).toBeVisible();
   await nav(page,'Mapa').click();
   await page.reload();
@@ -100,7 +110,7 @@ test('fichas, medios, consignas, partidas y caminatas tras recarga offline',asyn
 test('accesibilidad de las vistas públicas en móvil y escritorio',async({page})=>{
   test.setTimeout(55_000);
   const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'];
-  for(const hash of ['', '#explorar/helado','#explorar/botanico','#miradas','#juegos','#mapa']){
+  for(const hash of ['', '#explorar', '#explorar/helado','#explorar/botanico','#miradas','#juegos','#mapa']){
     await page.goto('./'+hash);
     await expect(page.getByRole('heading',{level:1})).toBeVisible();
     await page.locator('#view a,#view button').first().waitFor();

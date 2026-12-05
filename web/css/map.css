@@ -159,3 +159,33 @@
 .ofdm-map-detour label {
   display: block;
 }
+
+/* Cartographic key; symbols make the categories readable without color. */
+.ofdm-map-panel { margin-block:.6rem 1rem; }
+.ofdm-map-tiles { margin-top:0; flex-wrap:wrap; column-gap:.65rem; }
+.ofdm-map-tiles .ofdm-map-hint { font-size:.77rem; max-width:18ch; }
+.ofdm-map-canvas { margin-top:.55rem; height:clamp(16.5rem,58vw,26rem); }
+.ofdm-route-line { stroke:#263d33; paint-order:stroke; filter:drop-shadow(0 1px 0 #fff7df); }
+:root[data-theme="nocturno"] .ofdm-route-line { stroke:#f3c883; filter:drop-shadow(0 1px 0 #142727); }
+.map-trip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.22rem; margin-top:.35rem; }
+.map-trip-point { display:flex; align-items:center; gap:.4rem; min-width:0; font-size:.77rem; font-weight:750; line-height:1.25; }
+.map-pin {
+  color:#fffdf3; background:#424a43; width:100%; height:100%; border-radius:25%;
+  border:1px solid #fff9ec; display:inline-grid; place-content:center; box-shadow:0 0 0 1px #182c24;
+  font:800 .64rem/1 system-ui;
+}
+.map-trip .map-pin, .map-legend .map-pin, .ofdm-point-list .map-pin { width:1.35rem; height:1.35rem; flex:none; }
+.pin-origin { background:#26543f; border-radius:50%; }
+.pin-gps { background:#1b5a83; border-radius:50%; font-size:.85rem; }
+.pin-destination { background:#892f21; border-radius:50% 50% 50% 8%; }
+.pin-stop, .pin-discovery { background:#7e510a; border-radius:50%; }
+.pin-curiosidades { background:#2e5c49; }
+.pin-comercios { background:#865024; }
+.pin-eventos { background:#7d2e59; border-radius:50%; }
+.pin-arte { background:#4d4c81; }
+.map-legend { margin-top:.25rem; }
+.map-legend summary { cursor:pointer; min-height:44px; align-content:center; font-size:.86rem; }
+.map-legend ul { display:flex; flex-wrap:wrap; list-style:none; padding:0; gap:.55rem .8rem; margin:0 0 .55rem; }
+.map-legend li { display:flex; gap:.33rem; align-items:center; font-size:.81rem; }
+.ofdm-point-list button { gap:.45rem; }
+.ofdm-map-controls h2 { scroll-margin-block-start:1rem; }

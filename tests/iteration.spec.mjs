@@ -75,3 +75,22 @@ test('GPS denegado conserva ubicación manual y la ruta nueva alimenta De camino
   await expect(page.getByRole('button',{name:/Directa en línea/})).toHaveCount(0);
   expect(requested).toBe(1);
 });
+
+test('las propuestas abiertas y el cambio de ubicación están a un toque', async ({page}) => {
+  await page.goto('./');
+  await expect(page.locator('.home-origin').getByText('Plaza Primero de Mayo', {exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Cambiar ubicación'}).click();
+  await expect(page.getByRole('heading',{name:'Punto de partida'})).toBeFocused();
+
+  await page.goto('./#miradas');
+  const prompt=page.locator('.look-prompt');
+  const first=await prompt.textContent();
+  await page.getByRole('button',{name:'Otra consigna'}).click();
+  await expect(prompt).not.toHaveText(first);
+
+  await page.goto('./#juegos/gc-101');
+  await expect(page.getByText('Algo que seguirá existiendo.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Cambiar turno'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Registrar como hecha'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Propuesta registrada'})).toBeVisible();
+});
